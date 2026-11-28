@@ -1,0 +1,11 @@
+dataset,stage,known_survived,known_absent,unknown,questions
+fkgqa,raw_role_product,448,1,351,800
+fkgqa,field_domain_product,448,4,348,800
+fkgqa,anchored_domain_product,448,10,342,800
+fkgqa,arc_domain_product,448,44,308,800
+fkgqa,complete_beam_assignments,448,44,308,800
+fkgqa,rendered_templates,448,44,308,800
+fkgqa,compiled,448,64,288,800
+fkgqa,attempted,448,340,12,800
+fkgqa,retained,448,352,0,800
+fkgqa,returned_top3,442,358,0,800

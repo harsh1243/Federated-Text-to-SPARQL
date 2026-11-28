@@ -1,0 +1,15 @@
+dataset,metric,percent,eligible
+fkgqa,classes_recall_at_10,91.44791666666666,800
+fkgqa,all_classes_at_10,86.75,800
+fkgqa,all_classes_in_catalog,94.5,800
+fkgqa,endpoint_recall_at_20,97.29829864299562,792
+fkgqa,endpoint_precision_at_20,16.69191919191919,792
+fkgqa,all_endpoints_at_20,93.81313131313132,792
+fkgqa,all_endpoints_in_shortlist,96.33838383838383,792
+fkgqa,complete_component_coverage_at_k,61.111111111111114,792
+fkgqa,properties_recall_at_10,82.32189726284214,762
+fkgqa,all_properties_at_10,66.01049868766404,762
+fkgqa,all_properties_in_catalog,93.30708661417323,762
+fkgqa,entities_recall_at_8,78.42741935483872,248
+fkgqa,all_entities_at_8,77.41935483870968,248
+fkgqa,all_entities_in_catalog,95.56451612903226,248

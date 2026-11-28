@@ -1,0 +1,54 @@
+{
+ "dataset": "fkgqa",
+ "completed": 800,
+ "source": "61b151b59c35fb01c203c7821a20d659656403c3d8022a3643c97ab9c0489d42",
+ "reranker_sha256": "08aa8dfeb2c95c4618cdff821e47fc6974af6ca6c9e0ccd894ea14063bc20775",
+ "changes": {
+  "independent": {
+   "gained": 1,
+   "lost": 0,
+   "first_changed": 11
+  },
+  "parent": {
+   "gained": 1,
+   "lost": 0,
+   "first_changed": 11
+  }
+ },
+ "results": {
+  "independent": [
+   {
+    "k": 1,
+    "correct": 386,
+    "macro_f1": 0.5530951645155066
+   },
+   {
+    "k": 2,
+    "correct": 436,
+    "macro_f1": 0.6088855368525432
+   },
+   {
+    "k": 3,
+    "correct": 442,
+    "macro_f1": 0.6187100403973531
+   }
+  ],
+  "parent": [
+   {
+    "k": 1,
+    "correct": 385,
+    "macro_f1": 0.5324505204169152
+   },
+   {
+    "k": 2,
+    "correct": 435,
+    "macro_f1": 0.5867097709152642
+   },
+   {
+    "k": 3,
+    "correct": 441,
+    "macro_f1": 0.596534274460074
+   }
+  ]
+ }
+}

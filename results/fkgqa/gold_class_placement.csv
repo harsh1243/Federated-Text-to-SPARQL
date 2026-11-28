@@ -1,0 +1,6 @@
+dataset,stage,annotated,feasible
+fkgqa,raw_role_product,800,669
+fkgqa,field_domain_product,800,665
+fkgqa,anchored_domain_product,800,631
+fkgqa,arc_domain_product,800,617
+fkgqa,complete_beam_assignments,800,614

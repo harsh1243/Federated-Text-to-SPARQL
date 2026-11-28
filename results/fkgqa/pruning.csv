@@ -1,0 +1,11 @@
+dataset,stage,unit,total,avg_per_question,removed_pct
+fkgqa,raw_role_product,assignment,84831838,106039.7975,
+fkgqa,field_domain_product,assignment,43891400,54864.25,48.26069900784184
+fkgqa,anchored_domain_product,assignment,29205207,36506.50875,33.4602974614617
+fkgqa,arc_domain_product,assignment,8484290,10605.3625,70.94939268877636
+fkgqa,complete_beam_assignments,assignment,19601,24.50125,99.76897300775904
+fkgqa,rendered_templates,template,23726,29.6575,
+fkgqa,compiled_queries,query,23126,28.9075,
+fkgqa,attempted_queries,query,4359,5.44875,81.151085358471
+fkgqa,retained_queries,query,3386,4.2325,22.32163340215646
+fkgqa,returned,query,2093,2.61625,38.18665091553456

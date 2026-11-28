@@ -1,0 +1,11 @@
+dataset,stage,known_survived,known_absent,unknown,questions
+spider,raw_role_product,742,2,676,1420
+spider,field_domain_product,742,13,665,1420
+spider,anchored_domain_product,742,28,650,1420
+spider,arc_domain_product,742,79,599,1420
+spider,complete_beam_assignments,742,79,599,1420
+spider,rendered_templates,742,79,599,1420
+spider,compiled,742,123,555,1420
+spider,attempted,742,633,45,1420
+spider,retained,742,678,0,1420
+spider,returned_top3,731,689,0,1420

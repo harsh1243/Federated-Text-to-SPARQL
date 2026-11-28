@@ -1,0 +1,3 @@
+dataset,configuration,questions,correct,execution_accuracy_pct,macro_f1_pct,avg_inference_seconds
+fkgqa,complete,800,386,48.25,55.30951645155064,0.9147552728075005
+fkgqa,without_solver,800,121,15.125,17.63254586737743,0.3500737957625063
