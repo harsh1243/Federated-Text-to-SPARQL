@@ -29,6 +29,7 @@ from s4_final_eval import CachedExecutor
 from s4_final_rank import FinalIndex, repair_projection
 from s4_final_retrieval import predict
 from s4_same_parent import SameParentConstraint
+from improvement_config import CONFIGS as IMPROVED_CONFIGS
 
 
 CONFIGS = {
@@ -41,6 +42,7 @@ CONFIGS = {
     'without_arc_consistency': ('no_arc',), 'without_final_rejection': ('no_reject',),
     'without_sameas': ('no_sameas',), 'without_cross_endpoint_ref': ('no_cross_ref',),
     'oracle': (),
+    **{name: () for name in IMPROVED_CONFIGS},
 }
 
 
@@ -167,9 +169,10 @@ def score_pool(pool, executor, gold):
     return scores
 
 
-def audit_compiled(trace, executor, gold, limit):
+def audit_compiled(trace, executor, gold, limit, skip_failed=False):
     # This runs only after selection. A timeout or a diagnostic limit leaves an unknown.
     attempted = {q for q,_,_ in trace['attempted']}
+    unresolved = {q for q, _, state in trace['attempted'] if state not in ('empty', 'nonempty')}
     queries = dict(trace['compiled'])
     flags, audited, failed = {}, 0, 0
     for q,eps in sorted(queries.items(), key=lambda pair:pair[0] not in attempted):
@@ -177,6 +180,9 @@ def audit_compiled(trace, executor, gold, limit):
             continue
         if q not in attempted:
             audited+=1
+        if skip_failed and q in unresolved:
+            failed += 1
+            continue
         state,answer=executor.rows(q,eps)
         if state in ('empty','nonempty'):
             flags[q]=answer==gold
@@ -217,18 +223,23 @@ def class_placement_diagnostic(trace, required_classes):
     return {s:any(feasible(v) for v in trace['domains'].get(s,[])) for s in stages} if required_classes else {}
 
 
-def run(dataset, config, data, work, limit, seed, audit, workers):
+def run(dataset, config, data, work, limit, seed, audit, workers, matched=False, plans_path=None):
     prepare(data,work)
-    plans=sorted(read(data/'plans.json'),key=lambda x:x['id'])
+    plans_path = plans_path or data/'plans.json'
+    plans=sorted(read(plans_path),key=lambda x:x['id'])
     random.Random(seed).shuffle(plans)
     if limit:plans=plans[:limit]
-    out=work/'results'/f'{config}_audit{audit}'
+    out=work/'results'/f'{config}{"_matched" if matched else ""}_audit{audit}'
     out.mkdir(parents=True,exist_ok=True)
     sources=[Path(__file__),ROOT/'worker_budget.py',*sorted((ROOT/'engine').glob('*.py')),data/'provenance.json',
-             data/'plans.json',data/'components.json',data/'references.jsonl.gz',data/'index.sqlite']
+             plans_path,data/'components.json',data/'references.jsonl.gz',data/'index.sqlite']
     if config!='lexical':
         sources.extend(sorted(p for p in (ROOT/'encoder').rglob('*') if p.is_file()))
     if config.startswith('hybrid_same_parent'):sources.append(data/'parents.json')
+    if config in IMPROVED_CONFIGS:
+        sources.extend([data/'graphs.zip',data/'cohort.json'])
+        if (data/'parents.json').exists() and 'soft_parent' in IMPROVED_CONFIGS[config]:
+            sources.append(data/'parents.json')
     digest=hashlib.sha256()
     for path in sources:
         with path.open('rb') as source:
@@ -247,13 +258,13 @@ def run(dataset, config, data, work, limit, seed, audit, workers):
     args=(dataset,config,data,work,out,pending,audit,len(devices))
     started=time.perf_counter()
     if len(devices)==1:
-        run_worker(*args, devices[0])
+        run_worker(*args, devices[0], matched)
     else:
         context=mp.get_context('spawn')
         cursor=context.Value('i',0)
         with ProcessPoolExecutor(len(devices),mp_context=context,initializer=set_cursor,
                                  initargs=(cursor,)) as pool:
-            jobs=[pool.submit(run_worker,*args,device) for device in devices]
+            jobs=[pool.submit(run_worker,*args,device,matched) for device in devices]
             for job in jobs:
                 job.result()
     unfinished=[p['id'] for p in pending if not (out/(p['id']+'.json')).is_file()]
@@ -281,27 +292,35 @@ def next_plans(plans):
         yield plans[i]
 
 
-def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device):
+def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matched=False):
     os.environ['STUDY_ENCODER_DEVICE']='cpu' if device is None else f'cuda:{device}'
     if device is not None:
         import torch
         torch.cuda.set_device(device)
-    parents=read(data/'parents.json') if config.startswith('hybrid_same_parent') else None
+    improved = IMPROVED_CONFIGS.get(config)
+    use_parents = config.startswith('hybrid_same_parent') or (improved and 'soft_parent' in improved)
+    parents=read(data/'parents.json') if use_parents and (data/'parents.json').exists() else None
     with gzip.open(data/'references.jsonl.gz','rt',encoding='utf8') as stream:
         refs={r['id']:r for r in map(json.loads,stream)}
     components=read(data/'components.json')
     if config!='lexical':
         from hybrid_retrieval import HybridIndex, predict_modes
         from hybrid_rerank import rerank_order
-        index=HybridIndex(data/'index.sqlite',ROOT/'encoder')
+        from improved_grounding import ImprovedIndex
+        make_index = ImprovedIndex if improved and 'adaptive_retrieval' in improved else HybridIndex
+        index=make_index(data/'index.sqlite',ROOT/'encoder')
     else:
         index=FinalIndex(data/'index.sqlite')
     db=sqlite3.connect(':memory:')
     db.execute('CREATE TABLE answers(key TEXT PRIMARY KEY,status TEXT,answer BLOB)')
     executor=CachedExecutor(work,dataset,db)
+    if improved:
+        executor.startup_timeout = 90
     skip_identity = config=='without_sameas' and not any(
         p==SAME_AS for _,p,_,_ in index.edge_support)
     try:
+        if improved:
+            executor.open()
         for item in next_plans(plans):
             key=item['id']; target=out/(key+'.json')
             if target.exists():continue
@@ -316,12 +335,19 @@ def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device):
             if skipped:
                 rec['skipped']=skipped
             else:
-                executor.close()
+                if not improved:
+                    executor.close()
                 db.execute('DELETE FROM answers')
                 trace=hooks.start(CONFIGS[config])
-                hooks.flags.add('record_domains')
+                if not improved:
+                    hooks.flags.add('record_domains')
                 t=time.perf_counter()
-                if config=='lexical':
+                if improved:
+                    from improved_pipeline import predict_improved
+                    pool, attempts, diagnostics = predict_improved(
+                        item, index, compile_template, executor, improved, parents,
+                        matched=matched, require_nonempty=True)
+                elif config=='lexical':
                     pool,_=predict(item,index,compile_template,executor)
                 else:
                     compiler=SameParentConstraint(compile_template,parents) if parents is not None else compile_template
@@ -351,6 +377,19 @@ def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device):
                     rec['survival']=audit_compiled(trace,executor,gold,audit)
                     rec['survival']['returned_top3']=rec['top3_answer_em']
                     rec['gold_class_feasibility']=class_placement_diagnostic(trace,comp.get('classes',[]))
+                if improved:
+                    rec['predictions'] = [{'sparql':c['sparql'],'endpoints':c['endpoints'],
+                                           'answer_sha256':c['answer_sha256'],'metrics':score}
+                                          for c,score in zip(pool,scores)]
+                    rec['diagnostics'] = diagnostics
+                    rec['attempts'] = dict(attempts)
+                    evidence = next(iter(trace['evidence']), None)
+                    rec['retrieval'] = (retrieval(index, evidence, item, comp, reference['endpoints'])
+                                        if evidence is not None else {})
+                    rec['survival'] = audit_compiled(trace, executor, gold, audit, skip_failed=True)
+                    rec['reference_sources'] = reference['endpoints']
+                    rec['reference_parent_count'] = len({parents.get(u) or u for u in reference['endpoints']}) if parents else None
+                    rec['matched_budget'] = matched
             tmp=target.with_suffix('.tmp')
             tmp.write_text(json.dumps(rec),encoding='utf8')
             tmp.replace(target)
@@ -369,10 +408,13 @@ if __name__=='__main__':
     p.add_argument('--audit-extra',type=int,default=0,help='Untried compiled queries per question; -1 audits all')
     p.add_argument('--prepare-only',action='store_true')
     p.add_argument('--workers',default='1',help='auto or a positive maximum for concurrent questions')
+    p.add_argument('--matched-budget',action='store_true',help='Cap improved configurations at eight total evaluations')
     a=p.parse_args()
     if a.workers!='auto' and (not a.workers.isdecimal() or int(a.workers)<1):
         p.error('--workers must be auto or a positive integer')
     data=ROOT/'data'/a.dataset
     work=a.work/a.dataset
     if a.prepare_only:prepare(data,work)
-    else:run(a.dataset,a.config,data,work,a.limit,a.seed,a.audit_extra,a.workers)
+    elif a.matched_budget and a.config not in IMPROVED_CONFIGS:
+        p.error('--matched-budget applies to improved configurations')
+    else:run(a.dataset,a.config,data,work,a.limit,a.seed,a.audit_extra,a.workers,a.matched_budget)

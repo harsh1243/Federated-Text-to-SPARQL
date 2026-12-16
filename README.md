@@ -1,8 +1,23 @@
 # Federated Text-to-SPARQL
 
-This research artifact generates federated SPARQL queries from natural-language questions over independently exposed RDF endpoints. A language model writes a schema-independent logical plan. A deterministic retriever, constraint solver, compiler and reranker turn it into executable SPARQL with explicit `SERVICE` clauses. The release includes the plans, endpoint snapshots, indexes and per-question results for **800 FKGQA** and **1,420 Spider4FedSPARQL** questions.
+Turn a natural-language question into a ranked list of federated SPARQL queries. A language model proposes a logical plan. A deterministic solver binds its variables to RDF endpoints, checks joins, compiles `SERVICE` clauses and ranks the executed candidates.
 
-## Reproduce the reported numbers
+[Start here](START_HERE.md) · [Architecture](GROUNDING_AND_EVALUATION.md) · [Run experiments](docs/REPRODUCE_IMPROVED.md) · [Evaluate a planner ZIP](docs/PLANNER_REPLAY.md)
+
+The repository includes the frozen plans, endpoint snapshots, indexes and baseline results for **800 FKGQA** and **1,420 Spider4FedSPARQL** questions. Saved-plan evaluation runs locally without an API key.
+
+## Which experiment does each number describe?
+
+| Planner | Grounder | FKGQA exact@1 | Spider4FedSPARQL exact@1 |
+| --- | --- | ---: | ---: |
+| LLM-A | `complete` (default) | 386/800 | 599/1,420 |
+| LLM-A | `improved_without_soft_parent` | 389/800 | 585/1,420 |
+| Qwen checkpoint 1565 | `improved_without_soft_parent` | 305/800 | 435/1,420 |
+| Qwen checkpoint 270 | `improved_without_soft_parent` | 349/800 | 435/1,420 |
+
+The [grounder study](results/improvement_study/RESULTS.md) changes the solver while holding the original plans fixed. It gained three correct answers on FKGQA and lost 14 on Spider, so `complete` remains the default. The [planner study](docs/PLANNER_REPLAY.md) compares the last three rows under one grounder. Exact@1 measures the first returned answer against the benchmark reference. The original LLM-A is a comparison system.
+
+## Verify the published baseline
 
 With Python 3.11 or newer, the following command checks the published results using only the standard library. It compares candidate answer signatures with the reference answers, checks cohort membership, and recomputes the ablation tables from the saved per-question scores.
 
@@ -19,10 +34,10 @@ These results start from frozen LLM-generated plans. All subsequent steps in the
 
 ## How the system constructs a query
 
-1. **Plan.** The question-only prompt requests a SPARQL skeleton with variables for schema terms and descriptions for class, predicate and entity slots. Both runs use the same prompt. [Planning prompt](prompts/llm_a.txt)
+1. **Plan.** The question-only prompt requests a SPARQL skeleton with variables for schema terms and descriptions for class, predicate and entity slots. [Planning prompt](prompts/llm_a.txt)
 2. **Retrieve.** The system combines lexical and MiniLM cosine evidence for classes, predicates and sources. Named values use exact matching and BM25 over observed values. Endpoint names can appear in retrieval evidence. The independent configuration selects endpoints without a parent-KG map. [Hybrid retrieval](study/engine/hybrid_retrieval.py)
 3. **Solve jointly.** The solver assigns roles to observed class placements, checks applicable fields, verifies named values, and connects shared variables through witnessed RDF paths. Arc consistency prunes incompatible role pairs before bounded beam search constructs complete assignments. In the parent-aware experiment an additional compilation constraint requires every selected endpoint to share a parent. [Solver](study/engine/s4_rule_grounder.py) · [Endpoint evidence](study/engine/s4_endpoint_grounder.py) · [Parent-aware variant](study/engine/s4_same_parent.py)
-4. **Compile, execute and rank.** The compiler emits federated SPARQL. The evaluator maps endpoint URLs to local named graphs for reproducible execution. Each retrieval pass tries up to eight queries, retains up to five nonempty answers, and returns up to three ranked candidates. An empty pool can trigger an expanded retrieval pass. The final reranker scores schema-role fit and corroborated entity names. Each candidate has a 15-second execution limit. [Compiler](study/engine/compiler.py) · [Reranker](study/engine/hybrid_rerank.py)
+4. **Compile, execute and rank the baseline.** The compiler emits federated SPARQL. The evaluator maps endpoint URLs to local named graphs for reproducible execution. Each retrieval pass tries up to eight queries, retains up to five nonempty answers, and returns up to three ranked candidates. An empty pool can trigger an expanded retrieval pass. The final reranker scores schema-role fit and corroborated entity names. Each candidate has a 15-second execution limit. [Compiler](study/engine/compiler.py) · [Reranker](study/engine/hybrid_rerank.py)
 
 ## Run a prediction or benchmark
 

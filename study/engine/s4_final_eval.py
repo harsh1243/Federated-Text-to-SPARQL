@@ -38,6 +38,24 @@ class CachedExecutor(TimedExecutor):
         self.dataset, self.db = dataset, db
         self.worker = self.connection = None
         self.timeout = 15
+        self.startup_timeout = 30
+
+    def open(self):
+        if self.worker:
+            return
+        ctx = mp.get_context('spawn')
+        self.connection, child = ctx.Pipe()
+        self.worker = ctx.Process(target=query_worker, args=(child, self.path, self.dataset == 'fkgqa'),
+                                  daemon=True)
+        self.worker.start()
+        child.close()
+        try:
+            if self.connection.poll(self.startup_timeout) and self.connection.recv() is True:
+                return
+        except (EOFError, OSError):
+            pass
+        self.close()
+        raise RuntimeError('Query worker failed to open the snapshot store.')
 
     def rows(self, query, endpoints):
         key = hashlib.sha256(json.dumps([query, sorted(set(endpoints))],
@@ -45,15 +63,7 @@ class CachedExecutor(TimedExecutor):
         cached = self.db.execute('SELECT status, answer FROM answers WHERE key=?', (key,)).fetchone()
         if cached:
             return cached[0], Counter(json.loads(zlib.decompress(cached[1])))
-        if not self.worker:
-            ctx = mp.get_context('spawn')
-            self.connection, child = ctx.Pipe()
-            self.worker = ctx.Process(target=query_worker, args=(child, self.path, self.dataset == 'fkgqa'),
-                                      daemon=True)
-            self.worker.start()
-            child.close()
-            if not self.connection.poll(30) or self.connection.recv() is not True:
-                raise RuntimeError('Query worker failed to open the snapshot store.')
+        self.open()
         try:
             self.connection.send((query, sorted(set(endpoints))))
             if self.connection.poll(self.timeout):

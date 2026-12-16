@@ -1,0 +1,32 @@
+{
+  "run": "qwen3-4b-v3-10k-shortprompt-live",
+  "best_checkpoint": {
+    "epoch": 5,
+    "complete": true,
+    "generated": 357,
+    "validation_loss": 0.011337579227983952,
+    "elapsed_hours_this_call": 2.9344380401816665,
+    "checkpoint": "checkpoints/checkpoint-1565",
+    "format_valid": 0.9971988795518207,
+    "syntax_valid": 0.9943977591036415,
+    "slot_valid": 0.9859943977591037,
+    "skeleton_match": 0.9551820728291317,
+    "entity_bindings_match": 0.9747899159663865,
+    "plan_proxy_match": 0.9439775910364145,
+    "entity_micro_f1": 0.9966777408637874,
+    "description_exact_rate": 0.8903426791277259,
+    "train_loss": 0.0006907348242811506
+  },
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+  "system_prompt": "Generate a schema-independent SELECT SPARQL skeleton and JSON slot descriptions. Return only two fenced blocks: sparql and json. Use descriptive variables instead of KG-specific identifiers. Use properties for predicate meanings (subject, object and value type), classes for class meanings, and entities for exact named mentions from the question.",
+  "benchmark_sha256": "1d36f40ecb4c872311ba01d7fabd7bd89ad20a9fa6b0488d306d8933d7cb39be",
+  "max_new_tokens": 512,
+  "batch_size": 16,
+  "do_sample": false,
+  "quantization": "NF4 double quant BF16",
+  "plan_archive_sha256": "152ae2d157e763d6d9fc1468667eb5be951d313f38d6031bbe3eab23504a4cd9",
+  "configuration": "improved_without_soft_parent",
+  "audit": "Diagnostic queries which failed during inference are not re-executed.",
+  "input_handling": "Malformed slot maps and unparseable plans count as unanswered."
+}

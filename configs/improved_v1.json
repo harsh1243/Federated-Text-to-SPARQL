@@ -1,0 +1,17 @@
+{
+  "configuration": "improved_v1",
+  "settings_source": "study/engine/improvement_config.py",
+  "planner_inputs": "Frozen study/data/{dataset}/plans.json",
+  "encoder": "sentence-transformers/all-MiniLM-L6-v2",
+  "encoder_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "features": ["joint_options", "adaptive_retry", "full_pool_rerank", "adaptive_retrieval", "soft_parent", "entity_aware", "scope_aware"],
+  "seed": 20261127,
+  "workers": 1,
+  "query_timeout_seconds": 15,
+  "question_execution_window_seconds": 55,
+  "fast": {"seeds": 24, "linked": 24, "names": 8, "fields": 3, "paths": 2, "beam": 40, "assignments": 22, "variants": 8, "templates": 128, "executions": 8},
+  "retry": {"seeds": 36, "linked": 28, "names": 16, "fields": 5, "paths": 4, "beam": 56, "assignments": 30, "variants": 12, "templates": 128, "executions": 6},
+  "total_execution_budget_including_probes": 14,
+  "matched_execution_budget": 8,
+  "ranking": "Deterministic heuristic. No fitted model or benchmark labels at inference."
+}

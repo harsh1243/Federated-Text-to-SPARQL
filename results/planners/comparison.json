@@ -1,0 +1,157 @@
+{
+  "grounder": "improved_without_soft_parent",
+  "query_timeout_seconds": 15,
+  "top_k_policy": "Best exact match or answer F1 among first k nonempty returned candidates",
+  "max_new_tokens": {
+    "qwen_1565": 512,
+    "qwen_270": 610
+  },
+  "benchmark_sha256": "1d36f40ecb4c872311ba01d7fabd7bd89ad20a9fa6b0488d306d8933d7cb39be",
+  "new_plan_archive_sha256": "762c77f72088e3265c3ff795e4de2f3fb08bce7a089903e96e81b1653ddf25af",
+  "datasets": {
+    "fkgqa": {
+      "cohort": 800,
+      "scores": {
+        "1": {
+          "original_llma": {
+            "correct": 389,
+            "accuracy": 0.48625,
+            "macro_f1": 0.5574184609675342
+          },
+          "qwen_1565": {
+            "correct": 305,
+            "accuracy": 0.38125,
+            "macro_f1": 0.4359844598368714
+          },
+          "qwen_270": {
+            "correct": 349,
+            "accuracy": 0.43625,
+            "macro_f1": 0.5024349045992189,
+            "gained_vs_old": 110,
+            "lost_vs_old": 66
+          }
+        },
+        "2": {
+          "original_llma": {
+            "correct": 436,
+            "accuracy": 0.545,
+            "macro_f1": 0.6172578803419934
+          },
+          "qwen_1565": {
+            "correct": 350,
+            "accuracy": 0.4375,
+            "macro_f1": 0.49219321699563684
+          },
+          "qwen_270": {
+            "correct": 385,
+            "accuracy": 0.48125,
+            "macro_f1": 0.5496710727556406,
+            "gained_vs_old": 103,
+            "lost_vs_old": 68
+          }
+        },
+        "3": {
+          "original_llma": {
+            "correct": 448,
+            "accuracy": 0.56,
+            "macro_f1": 0.6343046239857765
+          },
+          "qwen_1565": {
+            "correct": 363,
+            "accuracy": 0.45375,
+            "macro_f1": 0.5080763308988059
+          },
+          "qwen_270": {
+            "correct": 393,
+            "accuracy": 0.49125,
+            "macro_f1": 0.5619881723227401,
+            "gained_vs_old": 101,
+            "lost_vs_old": 71
+          }
+        }
+      },
+      "no_answer": {
+        "original_llma": 80,
+        "qwen_1565": 151,
+        "qwen_270": 89
+      },
+      "questions_with_query_timeout": {
+        "original_llma": 6,
+        "qwen_1565": 2,
+        "qwen_270": 4
+      }
+    },
+    "spider": {
+      "cohort": 1420,
+      "scores": {
+        "1": {
+          "original_llma": {
+            "correct": 585,
+            "accuracy": 0.4119718309859155,
+            "macro_f1": 0.4584077828855782
+          },
+          "qwen_1565": {
+            "correct": 435,
+            "accuracy": 0.30633802816901406,
+            "macro_f1": 0.3373984502919819
+          },
+          "qwen_270": {
+            "correct": 435,
+            "accuracy": 0.30633802816901406,
+            "macro_f1": 0.3478910798656876,
+            "gained_vs_old": 166,
+            "lost_vs_old": 166
+          }
+        },
+        "2": {
+          "original_llma": {
+            "correct": 680,
+            "accuracy": 0.4788732394366197,
+            "macro_f1": 0.526255441269126
+          },
+          "qwen_1565": {
+            "correct": 531,
+            "accuracy": 0.373943661971831,
+            "macro_f1": 0.4043548858013486
+          },
+          "qwen_270": {
+            "correct": 530,
+            "accuracy": 0.3732394366197183,
+            "macro_f1": 0.4171527344957589,
+            "gained_vs_old": 169,
+            "lost_vs_old": 170
+          }
+        },
+        "3": {
+          "original_llma": {
+            "correct": 710,
+            "accuracy": 0.5,
+            "macro_f1": 0.547093558482921
+          },
+          "qwen_1565": {
+            "correct": 562,
+            "accuracy": 0.3957746478873239,
+            "macro_f1": 0.42798092741345056
+          },
+          "qwen_270": {
+            "correct": 556,
+            "accuracy": 0.39154929577464787,
+            "macro_f1": 0.4395607944583131,
+            "gained_vs_old": 163,
+            "lost_vs_old": 169
+          }
+        }
+      },
+      "no_answer": {
+        "original_llma": 191,
+        "qwen_1565": 258,
+        "qwen_270": 210
+      },
+      "questions_with_query_timeout": {
+        "original_llma": 38,
+        "qwen_1565": 53,
+        "qwen_270": 12
+      }
+    }
+  }
+}
