@@ -1,0 +1,9 @@
+dataset,completed,cohort,ranking_replay,top1_correct,correct_query_in_executed_pool,top1_accuracy
+fkgqa,800,800,full_ranker,389,456,0.48625
+fkgqa,800,800,without_extra_ranking_features,378,456,0.4725
+fkgqa,800,800,without_parent_affinity,389,456,0.48625
+fkgqa,800,800,without_named_witness,389,456,0.48625
+spider,1420,1420,full_ranker,585,757,0.4119718309859155
+spider,1420,1420,without_extra_ranking_features,575,757,0.40492957746478875
+spider,1420,1420,without_parent_affinity,585,757,0.4119718309859155
+spider,1420,1420,without_named_witness,585,757,0.4119718309859155

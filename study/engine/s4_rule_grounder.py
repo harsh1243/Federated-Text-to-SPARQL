@@ -401,16 +401,20 @@ class Grounder:
     domain_size = 5
     beam_size = 24
     assignment_count = 12
+    preserve_semantics = False
 
-    def __init__(self, spec, matches, evidence, question):
+    def __init__(self, spec, matches, evidence, question, *, type_hints=None, namespace=''):
         self.spec, self.matches, self.evidence = spec, matches, evidence
         self.question = question
         self.triples = [m.groups() for m in matches]
+        self.namespace = namespace
         self.instances = {s for s, _, _ in self.triples}
-        self.types = {s: spec['classes'].get(o, '') for s, p, o in self.triples if p == 'a'}
+        self.instances.update(o for _, p, o in self.triples if p != 'a' and o in (type_hints or {}))
+        self.types = {v: t for v, t in (type_hints or {}).items() if v in self.instances}
+        self.types.update({s: spec['classes'].get(o, '') for s, p, o in self.triples if p == 'a'})
         self.anchors = {v: name for v, name in spec['entities'].items() if v in self.instances}
         question_words = words(question)
-        for v, kind in self.types.items():
+        for v, kind in self.types.items() if not self.preserve_semantics else ():
             name = kind.strip().split()[:2]
             if len(name) == 1 and any(
                     self.evidence.literal(attr, name[0]) is not None and len(attr.values) <= 12
@@ -524,6 +528,9 @@ class Grounder:
         order = sorted(domains, key=lambda v: (len(domains[v]), -len(self.fields[v]), v))
         return self.search_assignments(domains, order)
 
+    def relation_options(self, left, right, text, subject, obj):
+        return ranked_paths(self.evidence, left, right, text, subject, obj)
+
     def search_assignments(self, domains, order):
         beam = [(0.0, {})]
         path_scores = {}
@@ -536,7 +543,7 @@ class Grounder:
                         if v in (s, o) and s in trial and o in trial:
                             key = (i, trial[s], trial[o])
                             if key not in path_scores:
-                                paths = ranked_paths(self.evidence, trial[s], trial[o], text, s, o)
+                                paths = self.relation_options(trial[s], trial[o], text, s, o)
                                 path_scores[key] = paths[0][0] if paths else None
                             if path_scores[key] is None:
                                 break
@@ -554,7 +561,7 @@ class Grounder:
         for base, assignment in self.assignments()[:self.assignment_count]:
             variations = {}
             for i, s, o, text in self.relations:
-                variations[i] = ranked_paths(self.evidence, assignment[s], assignment[o], text, s, o)
+                variations[i] = self.relation_options(assignment[s], assignment[o], text, s, o)
             for v, table in assignment.items():
                 for i, opts in self.fields_for(v, table).items():
                     variations[i] = [(o.score, o) for o in opts]
@@ -567,7 +574,7 @@ class Grounder:
                     selected[i] = choices[1][1]
                     yield base - (choices[0][0] - choices[1][0]) - .04, self.render(assignment, selected)
 
-    def render(self, assignment, choices):
+    def render(self, assignment, choices, *, fragments=False):
         by_triple = defaultdict(list)
         filters = defaultdict(list)
         value_attributes = {}
@@ -577,7 +584,7 @@ class Grounder:
 
         def new_var():
             while True:
-                name = f'?_ground{next(new_id)}'
+                name = f'?_ground{self.namespace}{next(new_id)}'
                 if name not in variables:
                     variables.add(name)
                     return name
@@ -588,7 +595,8 @@ class Grounder:
                 if last and destination:
                     end = destination
                 else:
-                    key = (start, edge, dst, alternative if edge.target == src else None)
+                    key = (start, edge, dst, alternative if edge.target == src else None,
+                           i if fragments else None)
                     if key not in via:
                         via[key] = new_var()
                     end = via[key]
@@ -608,7 +616,8 @@ class Grounder:
             compatible = literal_groups[(v, option.attribute, option.path)]
             branch = option.literal if len(compatible) > 1 else None
             subj = walk(i, option.path, v, alternative=branch)
-            if option.literal is not None:
+            if option.literal is not None and not (self.preserve_semantics and obj and
+                                                    not obj.startswith('?')):
                 if not obj or not obj.startswith('?'):
                     obj = new_var()
                 filters[i].append(f'FILTER(STR({obj}) = {json.dumps(option.literal, ensure_ascii=False)})')
@@ -625,7 +634,8 @@ class Grounder:
             else:
                 bind(i, s, choices[i], o)
         for v in sorted(self.anchors.keys() & assignment.keys()):
-            i = next(i for i, (s, _, _) in enumerate(self.triples) if s == v)
+            i = next(i for i, (s, p, o) in enumerate(self.triples) if s == v or
+                     (self.preserve_semantics and p != 'a' and o == v))
             for option in self.anchors_for(v, assignment[v]):
                 bind(i, v, option, None)
 
@@ -633,7 +643,7 @@ class Grounder:
         head = re.split(r'\bWHERE\b', text, maxsplit=1, flags=re.I)[0]
         projections = re.sub(r'\([^()]*\)', '', head)
         replacements = {}
-        for v in sorted(self.instances & set(re.findall(VAR, projections))):
+        for v in sorted(self.instances & set(re.findall(VAR, projections))) if not self.preserve_semantics else ():
             request = '?id' if re.search(r'\b(?:ids?|identifiers?)\b', self.question, re.I) else '?name'
             existing = [o for _, _, o, _ in self.fields[v] if o.startswith('?') and
                         words(o) & words(request)]
@@ -646,6 +656,8 @@ class Grounder:
                 replacements[v] = new_var()
                 bind(i, v, opts[0], replacements[v])
 
+        if fragments:
+            return [self._render_atoms([i], by_triple, filters) for i in range(len(self.matches))]
         result = []
         pos = 0
         group = []
@@ -658,6 +670,8 @@ class Grounder:
             pos = self._render_group(result, text, pos, group, by_triple, filters)
         result.append(text[pos:])
         query = ''.join(result)
+        if self.preserve_semantics:
+            return query
         for var in sorted(self.year_vars):
             attr = value_attributes.get(var)
             if attr and attr.values and all(re.fullmatch(r'\d{4}', v.strip()) for v in attr.values):
@@ -697,14 +711,18 @@ class Grounder:
         start = self.matches[group[0]].start()
         end = self.matches[group[-1]].end()
         result.append(text[pos:start])
+        result.append(self._render_atoms(group, by_triple, filters))
+        return end
+
+    @staticmethod
+    def _render_atoms(group, by_triple, filters):
         atoms = defaultdict(list)
         for i in group:
             for alias, s, p, o in by_triple[i]:
                 atoms[alias].append(f'{s} {p} {o} .')
-        result.append('\n'.join('AT ' + alias + ' { ' + ' '.join(dict.fromkeys(triples)) + ' }'
-                                for alias, triples in atoms.items()))
-        result.append('\n' + '\n'.join(f for i in group for f in filters[i]))
-        return end
+        body = '\n'.join('AT ' + alias + ' { ' + ' '.join(dict.fromkeys(triples)) + ' }'
+                         for alias, triples in atoms.items())
+        return body + '\n' + '\n'.join(f for i in group for f in filters[i])
 
 
 def add_frequency_projection(query, question):

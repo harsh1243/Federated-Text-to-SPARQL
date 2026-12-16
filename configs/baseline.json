@@ -1,0 +1,11 @@
+{
+  "revision": "fb163a442b08c82b05c8fedb403e469c26fb0ef0",
+  "configuration": "complete",
+  "seed": 20261127,
+  "workers": 1,
+  "per_query_timeout_seconds": 15,
+  "cohorts": {"fkgqa": 800, "spider": 1420},
+  "archive": "study/benchmark_results",
+  "checksums": "study/checksums.json",
+  "scoring": "Released non-empty cohorts. Exact equality of normalized answer bags for FKGQA and sets for Spider."
+}

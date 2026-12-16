@@ -1,0 +1,26 @@
+Indexed 2 observed endpoint/class placements
+Indexed relation and literal evidence for 2/2 endpoints
+test_false_boolean_and_zero_count (test_improved_pipeline.ExecutionTests.test_false_boolean_and_zero_count) ... ok
+test_grouped_sum_and_having (test_improved_pipeline.ExecutionTests.test_grouped_sum_and_having) ... ok
+test_invalid_physical_scope_rejected (test_improved_pipeline.ExecutionTests.test_invalid_physical_scope_rejected) ... ok
+test_minus_and_subquery_private_variable (test_improved_pipeline.ExecutionTests.test_minus_and_subquery_private_variable) ... ok
+test_order_offset_and_date_comparison (test_improved_pipeline.ExecutionTests.test_order_offset_and_date_comparison) ... ok
+test_parent_free_configuration_ignores_registry_parents (test_improved_pipeline.ExecutionTests.test_parent_free_configuration_ignores_registry_parents) ... ok
+test_replica_facts_do_not_duplicate_entities (test_improved_pipeline.ExecutionTests.test_replica_facts_do_not_duplicate_entities) ... ok
+test_retry_adds_answers_and_preserves_survivors (test_improved_pipeline.ExecutionTests.test_retry_adds_answers_and_preserves_survivors) ... ok
+test_reverse_join_crosses_registered_parents (test_improved_pipeline.ExecutionTests.test_reverse_join_crosses_registered_parents) ... ok
+test_scope_uncertainty_and_correlation (test_improved_pipeline.ExecutionTests.test_scope_uncertainty_and_correlation) ... ok
+test_scoped_optional_with_missing_values (test_improved_pipeline.ExecutionTests.test_scoped_optional_with_missing_values) ... ok
+test_union_preserves_bag_and_date_datatype (test_improved_pipeline.ExecutionTests.test_union_preserves_bag_and_date_datatype) ... ok
+test_witness_probe_is_bounded_and_avoids_negative_scope (test_improved_pipeline.ExecutionTests.test_witness_probe_is_bounded_and_avoids_negative_scope) ... ok
+test_conflicting_nonempty_answers_can_retry (test_improved_pipeline.SearchTests.test_conflicting_nonempty_answers_can_retry) ... ok
+test_exact_numeric_equivalence_and_unbound (test_improved_pipeline.SearchTests.test_exact_numeric_equivalence_and_unbound) ... ok
+test_full_pool_before_truncation_and_answer_diversity (test_improved_pipeline.SearchTests.test_full_pool_before_truncation_and_answer_diversity) ... ok
+test_parent_affinity_never_excludes_cross_parent (test_improved_pipeline.SearchTests.test_parent_affinity_never_excludes_cross_parent) ... ok
+test_repeated_slot_consistency (test_improved_pipeline.SearchTests.test_repeated_slot_consistency) ... ok
+test_simultaneous_and_third_options (test_improved_pipeline.SearchTests.test_simultaneous_and_third_options) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.099s
+
+OK

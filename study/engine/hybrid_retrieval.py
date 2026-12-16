@@ -103,6 +103,8 @@ class Catalog:
 
 
 class HybridIndex(FinalIndex):
+    catalog_type = Catalog
+
     def __init__(self, path, model_path, encoder=None):
         super().__init__(path)
         encoder = encoder or Encoder(model_path)
@@ -116,7 +118,7 @@ class HybridIndex(FinalIndex):
         for ep,(url,_) in self.endpoints.items():
             name = unquote(urlsplit(url).path)
             endpoints[ep] = ' '.join([*tokens(name),*sorted(self.classes[ep]),*sorted(self.terms[ep])])
-        self.catalogs = {kind:Catalog(docs,encoder) for kind,docs in
+        self.catalogs = {kind:self.catalog_type(docs,encoder) for kind,docs in
                         [('class',classes),('predicate',predicates),('endpoint',endpoints)]}
         # Corpus per benchmark. FTS5 ranks distinct observed lexical values.
         self.names = sqlite3.connect(':memory:')
