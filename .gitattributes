@@ -1,1 +1,7 @@
 * -text
+*.gz binary
+*.zip binary
+*.sqlite binary
+*.pdf binary
+*.safetensors binary
+*.whl binary

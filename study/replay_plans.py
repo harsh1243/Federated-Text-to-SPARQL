@@ -1,5 +1,6 @@
 """Evaluate a saved planner ZIP with the fixed independent-endpoint grounder."""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -51,7 +52,7 @@ def main():
     inputs = {}
     for dataset in opts.dataset or DATASETS:
         data = ROOT / "data" / dataset
-        frozen = json.loads((data / "plans.json").read_bytes())
+        frozen = json.loads(gzip.decompress((ROOT.parent / "plans" / f"{dataset}_LLMA.json.gz").read_bytes()))
         manifest, plans = read_plans(opts.archive, dataset, frozen)
         inputs[dataset] = (data, plans)
         print(f"{dataset} | {len(plans)} IDs and questions aligned")

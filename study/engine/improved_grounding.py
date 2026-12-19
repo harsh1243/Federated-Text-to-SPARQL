@@ -4,6 +4,7 @@ from collections import defaultdict
 from functools import lru_cache
 from heapq import heappop, heappush
 import re
+from time import perf_counter
 
 import numpy as np
 
@@ -120,7 +121,32 @@ class ImprovedIndex(HybridIndex):
         return self.lookup_names(name, FAST.names)
 
 
-def retrieve(index, question, spec, budget, expand_names, connected=False):
+def refine_sources(index, spec, selected, scores, budget):
+    """Nominate up to three complementary placements with joint slot evidence."""
+    if not selected:
+        return selected
+    chosen = set(selected)
+    class_catalog = index.catalogs['class']
+    predicate_catalog = index.catalogs['predicate']
+    hints = tuple(dict.fromkeys(slot + ' ' + desc for slot, desc in spec['props'].items()))
+    classes = tuple(dict.fromkeys(spec['classes'].values()))
+    witnesses = {}
+    for node, (home, uri) in index.nodes.items():
+        class_fit = max((class_catalog.score(hint, uri) for hint in classes), default=.5)
+        if class_fit < .35:
+            continue
+        for predicate, endpoint in index.routes[node]:
+            fit = max((predicate_catalog.score(hint, predicate) for hint in hints), default=0.)
+            if fit >= .45 and (home in chosen or endpoint in chosen):
+                other = endpoint if home in chosen else home
+                if other not in chosen:
+                    witnesses[other] = max(witnesses.get(other, 0.), min(class_fit, fit))
+    additions = sorted(witnesses, key=lambda ep: (-witnesses[ep], -scores.get(ep, 0.), ep))[:3]
+    return list(dict.fromkeys([*selected[:budget.seeds], *additions, *selected]))[:budget.seeds + budget.linked]
+
+
+def retrieve(index, question, spec, budget, expand_names, connected=False, refine=False, *,
+             complete=None, selection_trace=None):
     """Combine independent source, slot and literal evidence in one catalog."""
     literals = index.answer_literals(question, spec)
     if expand_names and isinstance(index, ImprovedIndex):
@@ -132,6 +158,7 @@ def retrieve(index, question, spec, budget, expand_names, connected=False):
                         'SELECT node,predicate,endpoint,value FROM literal WHERE key=?', (key,)):
                     if value not in literals[node, predicate, endpoint]:
                         literals[node, predicate, endpoint].append(value)
+    started = perf_counter() if selection_trace is not None else None
     selected, scores = index.shortlist(question, spec, literals, budget.seeds, budget.linked, True)
     selected = index.cover_joined_roles(selected, spec, scores, index.endpoints)
     if connected and selected:
@@ -144,6 +171,12 @@ def retrieve(index, question, spec, budget, expand_names, connected=False):
         extra = sorted(support, key=lambda ep: (-scores.get(ep, 0.), -support[ep], ep))
         selected = list(dict.fromkeys([*selected[:budget.seeds], *extra[:4], *selected]))
         selected = selected[:budget.seeds + budget.linked]
+    if refine:
+        selected = refine_sources(index, spec, selected, scores, budget)
+    if complete is not None:
+        selected = complete(selected,scores,literals)
+    if selection_trace is not None:
+        selection_trace['shortlist_seconds'] = perf_counter() - started
     return EndpointEvidence(index, selected, literals, question, scores)
 
 
@@ -281,7 +314,19 @@ class OptionGrounder(HybridGrounder):
                                     margin=best - alternatives_for_slot[1][0] if len(alternatives_for_slot) > 1 else None,
                                     path=self.choice_binding(option),
                                     bound=option.literal if isinstance(option, D.Option) else None)
-        return dict(roles={var: self.evidence.catalog[table]['class_uri']
+            if getattr(self.evidence, 'v2_fit', False):
+                obj = self.triples[i][2]
+                numeric = obj in self.numeric or bool(re.search(r'\b(?:numeric|integer|decimal|float|number) literal\b',
+                                                                self.spec['props'].get(slot, ''), re.I))
+                if numeric and isinstance(option, D.Option):
+                    samples = option.attribute.values[:20]
+                    if samples:
+                        bindings[str(i)]['numeric_fit'] = sum(bool(re.fullmatch(D.NUMBER, str(value).strip()))
+                                                              for value in samples) / len(samples)
+        details = dict(roles={var: self.evidence.catalog[table]['class_uri']
                            for var, table in sorted(assignment.items())}, bindings=bindings,
                     anchors={var: [opt.literal for opt in self.anchors_for(var, assignment[var])]
                              for var in sorted(self.anchors.keys() & assignment.keys())})
+        if getattr(self.evidence, 'v2_fit', False):
+            details['role_hints'] = {var: self.types.get(var, var) for var in details['roles']}
+        return details

@@ -1,26 +1,49 @@
-# Start here
+# Reproduce the evaluation
 
-| Goal | Entry point |
-| --- | --- |
-| Check the archived baseline scores without a model or GPU | Run `python verify_results.py` from the repository root |
-| Trace a question through the system | [Grounding and evaluation](GROUNDING_AND_EVALUATION.md) |
-| Run the deterministic experiments | [Setup and commands](docs/REPRODUCE_IMPROVED.md) |
-| Compare saved planner outputs | [Qwen and LLM-A replay](docs/PLANNER_REPLAY.md) |
-| Understand the ranking and search changes | [Feature switches and limitations](docs/PIPELINE_IMPROVEMENTS.md) |
-| Inspect paired results, failures and timing | [Grounder study](results/improvement_study/RESULTS.md) |
+## 1. Audit the published observations
 
-## Which configuration should I use?
-
-Start with `complete` to reproduce the released pipeline. Use `improved_without_soft_parent` to compare planners under a fixed grounder that treats endpoints independently. The optional `improved_v1` uses a soft preference for endpoints from the same parent. This preference differs from the hard same-parent constraint in the original ablations.
-
-## Run the local tests
-
-From a fresh Python 3.11+ environment at the repository root, run the following commands. The fixtures use local RDF data and require no API key.
+Use a normal Git checkout with the included binary assets. Run commands at repository root. This path uses Python 3.11+ and its standard library.
 
 ```sh
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python assisted/test_assisted_final.py -v
+python verify_results.py
 ```
 
-Use a new work directory when upgrading from the original release. Keep previous results for comparison. The generated graph stores require several GB of disk space. The [optional assisted reviewer](assisted/s4_assisted_final.py) can send data to an external model provider. Select it explicitly only when you intend to run that experiment.
+Expected totals, in order, are 368, 399, 576 and 599 exact first answers. Verification reads 97,680 prediction records and checks 84 paired contrasts. It does not execute RDF queries. The hashes refer to repository bytes. Use a clean checkout with unchanged line endings.
+
+## 2. Rebuild a prediction
+
+The reference environment used 32 CPU workers, local RDF stores and CPU encoding. Linux and Python 3.12 are recommended. Use a virtual environment with a CPU build of PyTorch. No paid API, GPU or external endpoint server is required. Leave several GB of disk space for graph stores, indexes and vectors, plus additional space for checkpoints in a full study.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+python -m pip install -r requirements.txt
+python predict.py fkgqa --planner LLMA --id battle_death_q254_v1
+```
+
+Use `--planner Qwen` for the fine-tuned planner. To supply a new plan, pass `--plan-file input.json` instead of `--id`. The file must contain a trusted JSON object with question and llm_a strings in the [saved format](plans/README.md). This command prints the ordered queries, answer signatures and per-prediction timings. The logical SERVICE URLs identify local snapshots. They are not public network services.
+
+## 3. Re-execute the study
+
+```sh
+python joint/replay.py --smoke --ablations --workers 2
+python joint/replay.py --workers 4
+python joint/replay.py --ablations --workers 4
+```
+
+The first command runs 176 evaluations, one question per partition for both planners, datasets and all 22 eligible configurations. It still prepares both local graph stores. The second runs the 4,440 controls. The third reuses completed controls and adds 93,240 ablation evaluations. To match the original concurrency use 32 workers on a suitably provisioned host. Start with one or two workers on a laptop. Each worker uses its own encoder, index connections and supervised execution process. Do not run simultaneous preparations on the same work directory.
+
+Reissue the same command after interruption. Completed jobs are committed individually to progress.sqlite in the printed run folder. Smoke tests have a separate folder. The control and ablations reports live below the run folder. Published records in reports/ stay unchanged. If the local data, model or engine changes, use a fresh work directory. The timing tables of a resumed run describe individual predictions, not the elapsed time between sessions.
+
+The fixed configuration is defined by [assets.py](joint/assets.py), [policy.py](joint/policy.py) and the [search budgets](study/engine/improvement_config.py). The worker scores after prediction. The report uses paired exact tests and a seeded bootstrap. Do not use the underlying engine's standalone development modes for the reported numbers.
+
+## 4. Regenerate graphics and tables
+
+```sh
+python -m pip install matplotlib
+python reports/figures.py
+python reports/tables.py
+```
+
+The scripts use the published CSV files. See the [report](reports/README.md) and [ablation protocol](reports/ABLATIONS.md) for definitions. Different numerical libraries, execution timeouts and thread schedules can shift measurements. Record runtime versions and worker count with any new results.

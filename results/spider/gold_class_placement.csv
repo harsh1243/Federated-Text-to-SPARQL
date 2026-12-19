@@ -1,6 +1,0 @@
-dataset,stage,annotated,feasible
-spider,raw_role_product,1420,831
-spider,field_domain_product,1420,824
-spider,anchored_domain_product,1420,780
-spider,arc_domain_product,1420,770
-spider,complete_beam_assignments,1420,756

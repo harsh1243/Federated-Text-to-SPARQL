@@ -1,3 +1,0 @@
-dataset,configuration,questions,correct,execution_accuracy_pct,macro_f1_pct,avg_inference_seconds
-spider,complete,1420,599,42.183098591549296,47.19927327061155,1.2308294530105632
-spider,without_solver,1420,29,2.0422535211267605,2.2337443464204028,0.5500544858133944

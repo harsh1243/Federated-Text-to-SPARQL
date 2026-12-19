@@ -28,3 +28,12 @@ RETRY = Budget(seeds=36, linked=28, names=16, fields=5, paths=4,
                beam=56, assignments=30, variants=12, executions=6)
 MAX_QUERY_SECONDS = 15
 MAX_QUESTION_SECONDS = 55
+
+# Opt-in experiments only. Keep FEATURES and all previous ablations frozen.
+CONFIGS['endpoint_route_completion'] = CONFIGS['improved_without_soft_parent'] | {'endpoint_route_completion'}
+
+for _name, _switches in (
+        ('scope_v2', {'v2_projection'}),
+        ('schema_v2', {'v2_fit'}),
+        ('grounding_v2', {'v2_projection', 'v2_fit'})):
+    CONFIGS[_name] = CONFIGS['improved_without_soft_parent'] | _switches

@@ -50,7 +50,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def prepare(data, work):
+def prepare(data, work, *, existing_only=False):
     work.mkdir(parents=True, exist_ok=True)
     marker = work / 'loaded.json'
     with sqlite3.connect((data/'index.sqlite').resolve().as_uri()+'?mode=ro',uri=True) as db:
@@ -60,6 +60,8 @@ def prepare(data, work):
         loaded = read(marker) if marker.exists() else {}
         if loaded == identities and (work/'graphs'/'CURRENT').exists():
             return
+        if existing_only:
+            raise ValueError(f'Incomplete frozen graph store: {work / "graphs"}')
         if not (work/'graphs'/'CURRENT').exists():
             loaded = {}
         store = Store(str(work/'graphs'))
@@ -169,10 +171,9 @@ def score_pool(pool, executor, gold):
     return scores
 
 
-def audit_compiled(trace, executor, gold, limit, skip_failed=False):
+def audit_compiled(trace, executor, gold, limit):
     # This runs only after selection. A timeout or a diagnostic limit leaves an unknown.
     attempted = {q for q,_,_ in trace['attempted']}
-    unresolved = {q for q, _, state in trace['attempted'] if state not in ('empty', 'nonempty')}
     queries = dict(trace['compiled'])
     flags, audited, failed = {}, 0, 0
     for q,eps in sorted(queries.items(), key=lambda pair:pair[0] not in attempted):
@@ -180,9 +181,6 @@ def audit_compiled(trace, executor, gold, limit, skip_failed=False):
             continue
         if q not in attempted:
             audited+=1
-        if skip_failed and q in unresolved:
-            failed += 1
-            continue
         state,answer=executor.rows(q,eps)
         if state in ('empty','nonempty'):
             flags[q]=answer==gold
@@ -223,16 +221,18 @@ def class_placement_diagnostic(trace, required_classes):
     return {s:any(feasible(v) for v in trace['domains'].get(s,[])) for s in stages} if required_classes else {}
 
 
-def run(dataset, config, data, work, limit, seed, audit, workers, matched=False, plans_path=None):
-    prepare(data,work)
-    plans_path = plans_path or data/'plans.json'
-    plans=sorted(read(plans_path),key=lambda x:x['id'])
+def run(dataset, config, data, work, limit, seed, audit, workers, matched=False, *,
+        plans_path=None, snapshot_work=None, measure_selector=False):
+    prepare(data, snapshot_work or work, existing_only=snapshot_work is not None)
+    input_path = plans_path or ROOT.parent/'plans'/f'{dataset}_LLMA.json.gz'
+    rows = json.loads(gzip.decompress(input_path.read_bytes())) if input_path.suffix == '.gz' else read(input_path)
+    plans=sorted(rows,key=lambda x:x['id'])
     random.Random(seed).shuffle(plans)
     if limit:plans=plans[:limit]
     out=work/'results'/f'{config}{"_matched" if matched else ""}_audit{audit}'
     out.mkdir(parents=True,exist_ok=True)
     sources=[Path(__file__),ROOT/'worker_budget.py',*sorted((ROOT/'engine').glob('*.py')),data/'provenance.json',
-             plans_path,data/'components.json',data/'references.jsonl.gz',data/'index.sqlite']
+             input_path,data/'components.json',data/'references.jsonl.gz',data/'index.sqlite']
     if config!='lexical':
         sources.extend(sorted(p for p in (ROOT/'encoder').rglob('*') if p.is_file()))
     if config.startswith('hybrid_same_parent'):sources.append(data/'parents.json')
@@ -245,6 +245,8 @@ def run(dataset, config, data, work, limit, seed, audit, workers, matched=False,
         with path.open('rb') as source:
             for chunk in iter(lambda:source.read(1024*1024),b''):
                 digest.update(chunk)
+    if measure_selector:
+        digest.update(b'shortlist-timing')
     revision=out/'VERSION'
     if revision.exists() and revision.read_text()!=digest.hexdigest():
         raise ValueError('Study code or inputs changed. Select a new working directory.')
@@ -255,16 +257,17 @@ def run(dataset, config, data, work, limit, seed, audit, workers, matched=False,
         return
     devices, settings = budget(dataset, config!='lexical', workers, len(pending))
     print(dataset,config,'pending',len(pending),'worker budget',settings,'devices',devices,flush=True)
-    args=(dataset,config,data,work,out,pending,audit,len(devices))
+    args=(dataset,config,data,snapshot_work or work,out,pending,audit,len(devices))
     started=time.perf_counter()
     if len(devices)==1:
-        run_worker(*args, devices[0], matched)
+        run_worker(*args, devices[0], matched, plans_path is not None, measure_selector)
     else:
         context=mp.get_context('spawn')
         cursor=context.Value('i',0)
         with ProcessPoolExecutor(len(devices),mp_context=context,initializer=set_cursor,
                                  initargs=(cursor,)) as pool:
-            jobs=[pool.submit(run_worker,*args,device,matched) for device in devices]
+            jobs=[pool.submit(run_worker,*args,device,matched,plans_path is not None,measure_selector)
+                  for device in devices]
             for job in jobs:
                 job.result()
     unfinished=[p['id'] for p in pending if not (out/(p['id']+'.json')).is_file()]
@@ -292,7 +295,21 @@ def next_plans(plans):
         yield plans[i]
 
 
-def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matched=False):
+class SavedPlanAudit:
+    """Keep inference-time execution failures fixed in the offline diagnostic."""
+
+    def __init__(self, executor, attempted):
+        self.executor = executor
+        self.failed = {query: status for query, _, status in attempted if status not in ('empty', 'nonempty')}
+
+    def rows(self, query, endpoints):
+        if query in self.failed:
+            return self.failed[query], {}
+        return self.executor.rows(query, endpoints)
+
+
+def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matched=False,
+               saved_plan_replay=False,measure_selector=False):
     os.environ['STUDY_ENCODER_DEVICE']='cpu' if device is None else f'cuda:{device}'
     if device is not None:
         import torch
@@ -309,6 +326,9 @@ def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matc
         from improved_grounding import ImprovedIndex
         make_index = ImprovedIndex if improved and 'adaptive_retrieval' in improved else HybridIndex
         index=make_index(data/'index.sqlite',ROOT/'encoder')
+        if improved and 'endpoint_route_completion' in improved:
+            from endpoint_completion import IndexedRoutes
+            index.endpoint_completion_routes=IndexedRoutes(index)
     else:
         index=FinalIndex(data/'index.sqlite')
     db=sqlite3.connect(':memory:')
@@ -346,7 +366,7 @@ def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matc
                     from improved_pipeline import predict_improved
                     pool, attempts, diagnostics = predict_improved(
                         item, index, compile_template, executor, improved, parents,
-                        matched=matched, require_nonempty=True)
+                        matched=matched, require_nonempty=True, measure_selector=measure_selector)
                 elif config=='lexical':
                     pool,_=predict(item,index,compile_template,executor)
                 else:
@@ -383,10 +403,12 @@ def run_worker(dataset,config,data,work,out,plans,audit,worker_count,device,matc
                                           for c,score in zip(pool,scores)]
                     rec['diagnostics'] = diagnostics
                     rec['attempts'] = dict(attempts)
-                    evidence = next(iter(trace['evidence']), None)
-                    rec['retrieval'] = (retrieval(index, evidence, item, comp, reference['endpoints'])
-                                        if evidence is not None else {})
-                    rec['survival'] = audit_compiled(trace, executor, gold, audit, skip_failed=True)
+                    first_evidence = next(iter(trace['evidence']), None)
+                    rec['retrieval'] = (retrieval(index, first_evidence, item, comp, reference['endpoints'])
+                                        if first_evidence is not None or not saved_plan_replay else {})
+                    diagnostic_executor = (SavedPlanAudit(executor, trace['attempted'])
+                                           if saved_plan_replay else executor)
+                    rec['survival'] = audit_compiled(trace,diagnostic_executor,gold,audit)
                     rec['reference_sources'] = reference['endpoints']
                     rec['reference_parent_count'] = len({parents.get(u) or u for u in reference['endpoints']}) if parents else None
                     rec['matched_budget'] = matched

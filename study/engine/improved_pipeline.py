@@ -85,7 +85,11 @@ def execution_order(compiled):
     """Give alternative bindings a chance without pushing down the strongest proposal."""
     used = Counter()
     while compiled:
-        i = max(range(len(compiled)), key=lambda j: compiled[j]['quality'] -
+        eligible = range(len(compiled))
+        if not used and any('variant' in candidate for candidate in compiled):
+            original = [j for j in eligible if compiled[j].get('variant') == 'original']
+            eligible = original or eligible
+        i = max(eligible, key=lambda j: compiled[j]['quality'] -
                 .055 * min(3, used[compiled[j]['placement']]))
         candidate = compiled.pop(i)
         used[candidate['placement']] += 1
@@ -120,6 +124,8 @@ def proposal_rows(item, spec, atoms, scopes, observed, index, budget, flags):
     joint = 'joint_options' in flags
     ev = (OptionEvidence if joint or scopes or budget.paths > FAST.paths else HybridEvidence)(
         observed, index, spec, atoms)
+    if 'v2_fit' in flags:
+        ev.v2_fit = True
     if scopes:
         for quality, template, details in scoped_proposals(spec, scopes, ev, item['question'], budget, joint):
             yield quality, template, details
@@ -139,20 +145,39 @@ def proposal_rows(item, spec, atoms, scopes, observed, index, budget, flags):
 
 def compile_pass(item, spec, atoms, scopes, observed, index, budget, flags, compiler,
                  parents, seen, attempts, diagnostics):
-    proposals = sorted(proposal_rows(item, spec, atoms, scopes, observed, index, budget, flags),
-                       key=lambda row: -row[0])
+    if flags.intersection({'v2_projection', 'v2_fit'}):
+        from grounding_v2 import proposals as v2_rows
+        source = v2_rows(proposal_rows, item, spec, atoms, scopes, observed, index,
+                         budget, flags, diagnostics)
+    else:
+        source = ((quality, template, provenance, spec, atoms, 'original', {}, 0.)
+                  for quality, template, provenance in
+                  proposal_rows(item, spec, atoms, scopes, observed, index, budget, flags))
+    proposals = sorted(source, key=lambda row: -row[0])
+    v2 = bool(flags.intersection({'v2_projection', 'v2_fit'}))
+    if v2 and proposals:
+        first_original = next((j for j, proposal in enumerate(proposals) if proposal[5] == 'original'), None)
+        if first_original is not None:
+            proposals.insert(0, proposals.pop(first_original))
     H.count('rendered_templates', len(proposals))
     diagnostics['rendered'] = len(proposals)
     compiled, query_seen = [], set()
-    slots = set(spec['classes']) | set(spec['props'])
-    for quality, template, details in proposals:
+    reserved = set()
+    for quality, template, details, candidate_spec, patterns, variant, channels, adjustment in proposals:
+        if v2 and variant != 'original' and variant in reserved:
+            continue
+        slots = candidate_spec['classes'].keys() | candidate_spec['props'].keys()
         if slots.intersection(re.findall(D.VAR, template)):
             attempts['unbound_slots'] += 1
             continue
         try:
             query, endpoints = compiler(template, observed.catalog)
-        except ValueError:
+        except ValueError as error:
             attempts['compile_error'] += 1
+            if v2:
+                reasons = diagnostics.setdefault('compiler_rejections', {})
+                if len(reasons) < 8 or str(error) in reasons:
+                    reasons[str(error)] = reasons.get(str(error), 0) + 1
             continue
         if query in seen or query in query_seen:
             continue
@@ -165,6 +190,10 @@ def compile_pass(item, spec, atoms, scopes, observed, index, budget, flags, comp
         compiled.append(dict(quality=quality + parent_hint, sparql=query, endpoints=endpoints,
                              parent_hint=parent_hint, placement=placement, provenance=details,
                              compiled_rank=len(compiled) + 1))
+        if v2:
+            compiled[-1].update(variant=variant, schema_fit=channels, variant_adjustment=adjustment,
+                                _spec=candidate_spec, _atoms=patterns)
+            reserved.add(variant)
         if len(compiled) == budget.templates:
             break
     diagnostics['compiled'] = len(compiled)
@@ -200,9 +229,8 @@ def candidate_features(item, spec, atoms, index, candidate, names):
 
 
 def predict_improved(item, index, compiler, executor, flags, parents=None, *,
-                     matched=False, require_nonempty=False):
+                     matched=False, require_nonempty=False, measure_selector=False):
     """Run the solver and return ranked output, attempt counts, and replayable diagnostics."""
-    item = repair_projection(item)
     attempts, diagnostics = Counter(), dict(passes=[], outcomes=[])
     pool, seen = [], set()
     details = []
@@ -210,11 +238,11 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
     started = perf_counter()
     deadline = started + MAX_QUESTION_SECONDS
     try:
+        item = repair_projection(item)
         spec, atoms = D.parse(item.get('llm_a') or '')
-        for role in ('classes', 'props', 'entities'):
-            slots = spec[role]
-            if not isinstance(slots, dict) or any(not isinstance(v, str) for v in slots.values()):
-                raise UnsupportedPlan(f'{role} slots must map variable names to strings')
+        if any(not isinstance(spec[group], dict) or any(not isinstance(value, str)
+               for value in spec[group].values()) for group in ('classes', 'props', 'entities')):
+            raise UnsupportedPlan('slot descriptions must be strings')
         if not atoms:
             raise UnsupportedPlan('no groundable triples')
         scopes = None
@@ -252,8 +280,21 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
         if pass_number and 'adaptive_retry' not in flags:
             observed = ExpansionIndex(index).evidence(item['question'], spec, FAST.seeds, FAST.linked, True)
         else:
+            complete = None
+            if 'endpoint_route_completion' in flags:
+                from endpoint_completion import complete_shortlist
+
+                def complete(selected,scores,literals):
+                    chosen, trace = complete_shortlist(
+                        index,selected,scores,item['question'],spec,atoms,scopes,literals,budget,deadline)
+                    per_pass['endpoint_completion'] = trace
+                    return chosen
+
             observed = retrieve(index, item['question'], spec, budget, pass_number and reason == 'weak_anchor',
-                                connected=bool(pass_number and 'adaptive_retry' in flags))
+                                connected=bool(pass_number and 'adaptive_retry' in flags),
+                                refine=bool(pass_number and 'v2_fit' in flags and reason != 'conflicting_answers'),
+                                **({'complete':complete} if complete is not None else {}),
+                                **({'selection_trace':per_pass} if measure_selector else {}))
         per_pass['retrieval_seconds'] = perf_counter() - tick
         per_pass['sources'] = [index.endpoints[ep][0] for ep in observed.endpoints]
         per_pass['name_hits'] = index.entity_hits.copy()
@@ -293,6 +334,10 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
             candidate.update(status=status, rows=rows, answer_sha256=signature,
                              attempt_rank=len(details), execution_seconds=perf_counter() - tick)
             candidate.pop('placement')
+            candidate_spec = candidate.pop('_spec', spec)
+            candidate_atoms = candidate.pop('_atoms', atoms)
+            if 'variant' in candidate:
+                details_for_slots(candidate['provenance'], index.catalogs['predicate'], candidate_spec)
             per_pass['outcomes'].append(candidate)
             if status == 'empty':
                 candidate['answer_sha256'] = answer_signature({})
@@ -300,7 +345,7 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
                     continue
             elif not signature:
                 continue
-            features = candidate_features(item, spec, atoms, index, candidate, names)
+            features = candidate_features(item, candidate_spec, candidate_atoms, index, candidate, names)
             candidate['ranking_features'] = features
             candidate['ranking_score'] = (features['structural_fit'] + .20 * features['role_fit']
                                           + .45 * features['name_fit'] - .04 * (i + 1)
@@ -312,6 +357,10 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
                                                - .025 * min(4, features['extra_hops']))
             candidate['ranking_score'] += {'witnessed': .025,
                                            'impossible_on_selected_graphs': -.035}.get(candidate['witness'], 0.)
+            if 'variant' in candidate:
+                features.update(variant=candidate['variant'], schema_fit=candidate['schema_fit'],
+                                variant_adjustment=candidate['variant_adjustment'])
+                candidate['ranking_score'] += candidate['variant_adjustment']
             pool.append(candidate)
             new_survivors += 1
             if new_survivors == 5 and 'full_pool_rerank' not in flags:
@@ -322,7 +371,8 @@ def predict_improved(item, index, compiler, executor, flags, parents=None, *,
     # Keep detailed raw score channels for tried queries only, not every proposal.
     for record in diagnostics['passes']:
         for candidate in record['outcomes']:
-            details_for_slots(candidate['provenance'], index.catalogs['predicate'], spec)
+            if 'variant' not in candidate:
+                details_for_slots(candidate['provenance'], index.catalogs['predicate'], spec)
     diagnostics['pool'] = [{k: row[k] for k in ('sparql', 'endpoints', 'answer_sha256', 'ranking_score',
                                                'ranking_features', 'attempt_rank')} for row in ranked]
     diagnostics['query_executions'] = details.count('query')

@@ -1,0 +1,7 @@
+{
+  "model": "gpt-6.2-sol",
+  "transport": "ChatGPT signed-in Codex CLI app-server via stdio",
+  "cli_version": "codex-cli 0.178.0",
+  "prompt_sha256": "c92ec145a5b0f4cfa484c91b742600f5cae25f5c9c281148c68bbb4119708096",
+  "request_shape": "Fresh ephemeral thread and natural-language question as its only user text"
+}

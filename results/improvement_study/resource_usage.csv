@@ -1,7 +1,0 @@
-dataset,configuration,completed,median_seconds,p95_seconds,mean_exec,mean_compiled,mean_returned,retry,attempts
-fkgqa,improved_v1,800,0.136395400040783,1.4494974000845104,8.5975,68.73625,2.6675,229,"{'nonempty': 5971, 'unbound_slots': 2004, 'empty': 775, 'execution_error': 119, 'execution_timeout': 13}"
-fkgqa,improved_without_soft_parent,800,0.33768200007034466,2.597553199972026,8.61375,69.00625,2.665,231,"{'nonempty': 5978, 'unbound_slots': 2004, 'empty': 781, 'execution_error': 119, 'execution_timeout': 13}"
-fkgqa,improved_without_soft_parent_matched,25,0.3186303999973461,1.0790033999364823,5.6,61.84,2.72,5,"{'nonempty': 115, 'empty': 25}"
-spider,improved_v1,155,0.2572431000880897,7.340546399937011,8.916129032258064,107.6774193548387,2.5935483870967744,51,"{'empty': 225, 'nonempty': 1111, 'unbound_slots': 761, 'execution_error': 42, 'execution_timeout': 4}"
-spider,improved_without_soft_parent,1420,0.6749063500319608,7.851334400009364,9.14507042253521,108.52887323943662,2.5535211267605633,547,"{'empty': 2255, 'nonempty': 10156, 'execution_timeout': 77, 'execution_error': 498, 'unbound_slots': 4615}"
-spider,improved_without_soft_parent_matched,25,0.7528568999841809,6.085381199955009,5.44,110.4,2.76,9,"{'nonempty': 128, 'empty': 8}"

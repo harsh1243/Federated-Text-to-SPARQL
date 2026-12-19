@@ -1,10 +1,11 @@
 """Locate the bundled engine and commit JSON checkpoints atomically."""
+import os
 import json
 from pathlib import Path
 import sys
 import time
 
-BUNDLE = Path(__file__).resolve().parents[1] / "study"
+BUNDLE = Path(os.environ.get("LEGACY_ASSISTED_STUDY", Path(__file__).resolve().parents[1] / "study")).resolve()
 sys.path.extend([str(BUNDLE / "engine"), str(BUNDLE)])
 
 def load(path):

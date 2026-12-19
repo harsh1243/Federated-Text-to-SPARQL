@@ -19,25 +19,8 @@ QUOTED = r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')'''
 NUMBER = r'[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?'
 TRIPLE = re.compile(rf'(?<![\w?])({VAR})\s+(a|{VAR})\s+'
                     rf'({VAR}|{QUOTED}|{NUMBER}|true|false)(?:\s*\.|(?=\s*}}))')
-VALUE_TOKENS = {'id', 'name', 'date', 'year', 'time', 'description', 'number', 'amount', 'code'}
 STOP = set('has of the is for a from by value type class entity relation links given '
            'subject object numeric text string literal attribute with their its to in ref'.split())
-SYNONYMS = {'identifier': 'id', 'surname': 'last name', 'familyname': 'last name',
-            'forename': 'first name', 'fullname': 'full name', 'hiredate': 'hire date',
-            'founddate': 'found date', 'countryname': 'country name',
-            'birthdate': 'birth date', 'birthyear': 'birth year', 'salary': 'salary earnings',
-            'dept': 'department', 'prof': 'professor', 'fname': 'first name', 'lname': 'last name',
-            'facid': 'faculty id', 'stuid': 'student id', 'cname': 'college name',
-            'pname': 'name', 'position': 'position', 'ppos': 'position',
-            'yr': 'year', 'phone': 'phone', 'tel': 'phone', 'mgr': 'manager',
-            'qty': 'quantity', 'cnt': 'count', 'num': 'number', 'dob': 'birth date',
-            'staff': 'staff employee', 'maker': 'maker manufacturer',
-            'employee': 'employee staff', 'state': 'state province', 'title': 'title name',
-            'pettype': 'pet type', 'governmentform': 'government form', 'surfacearea': 'surface area',
-            'locations': 'location', 'postcode': 'postcode zip code', 'zipcode': 'zip code',
-            'disposition': 'disposition status outcome'}
-
-
 @lru_cache(maxsize=18000)
 def words(text):
     raw = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', text)
@@ -47,7 +30,7 @@ def words(text):
             token = token[:-3] + 'y'
         elif token.endswith('s') and len(token) > 3 and not token.endswith(('ss', 'us')):
             token = token[:-1]
-        out.extend(w for w in SYNONYMS.get(token, token).split() if w not in STOP)
+        out.extend(w for w in (token,) if w not in STOP)
     return frozenset(out)
 
 
@@ -203,15 +186,6 @@ def attribute_score(slot, obj, description, term):
     hints = f'{slot} {obj}'
     weight = .62 * max(similarity(slot, name), similarity(obj, name))
     weight += .28 * similarity(description, name) + .10 * similarity(hints, name)
-    want, actual = words(hints) & VALUE_TOKENS, words(name) & VALUE_TOKENS
-    if 'name' in want and 'id' in actual and 'id' not in want:
-        weight -= .55
-    if 'id' in want and 'id' not in actual and 'name' in actual:
-        weight -= .45
-    if want and actual and not want.intersection(actual):
-        weight -= .14
-    if re.search(r'type|category', obj, re.I):
-        weight += .35 if re.search(r'type|category|form', name, re.I) else -.21
     return weight
 
 
@@ -413,26 +387,6 @@ class Grounder:
         self.types = {v: t for v, t in (type_hints or {}).items() if v in self.instances}
         self.types.update({s: spec['classes'].get(o, '') for s, p, o in self.triples if p == 'a'})
         self.anchors = {v: name for v, name in spec['entities'].items() if v in self.instances}
-        question_words = words(question)
-        for v, kind in self.types.items() if not self.preserve_semantics else ():
-            name = kind.strip().split()[:2]
-            if len(name) == 1 and any(
-                    self.evidence.literal(attr, name[0]) is not None and len(attr.values) <= 12
-                    and re.search('type|category', attr.term.split('.', 1)[1], re.I)
-                    for attr in self.evidence.attributes):
-                self.anchors.setdefault(v, name[0])
-            if v in self.anchors:
-                continue
-            hints = words(v) & words(kind) & question_words
-            categories = {normalized(value) for attr in self.evidence.attributes
-                          if 0 < len(attr.values) <= 16 and
-                          not words(attr.term.split('.', 1)[1]) & {'id', 'year', 'date'}
-                          for value in attr.values
-                          if len(words(value)) == 1 and len(normalized(value)) > 2
-                          and words(value) <= hints and
-                          not any(words(value) == words(label) for label in evidence.names.values())}
-            if len(categories) == 1:
-                self.anchors[v] = next(iter(categories))
         self.fields = defaultdict(list)
         self.relations = []
         for i, (s, p, o) in enumerate(self.triples):
@@ -471,15 +425,7 @@ class Grounder:
         name = self.anchors.get(var)
         found = []
         if name:
-            found = options(self.evidence, table, '?name', '?name', 'name', name)
-            if not found and len(name.split()) == 2:
-                first, last = name.split()
-                left = options(self.evidence, table, '?first_name', '?first_name', 'first name', first)
-                right = options(self.evidence, table, '?last_name', '?last_name', 'last name', last)
-                if left and right and left[0].attribute != right[0].attribute:
-                    found = [left[0], right[0]]
-                    self.anchor_cache[key] = found
-                    return found
+            found = options(self.evidence, table, var, var, self.types.get(var, ''), name)
         self.anchor_cache[key] = found[:1]
         return found[:1]
 
@@ -643,19 +589,6 @@ class Grounder:
         head = re.split(r'\bWHERE\b', text, maxsplit=1, flags=re.I)[0]
         projections = re.sub(r'\([^()]*\)', '', head)
         replacements = {}
-        for v in sorted(self.instances & set(re.findall(VAR, projections))) if not self.preserve_semantics else ():
-            request = '?id' if re.search(r'\b(?:ids?|identifiers?)\b', self.question, re.I) else '?name'
-            existing = [o for _, _, o, _ in self.fields[v] if o.startswith('?') and
-                        words(o) & words(request)]
-            if existing:
-                replacements[v] = existing[0]
-                continue
-            opts = options(self.evidence, assignment[v], v, request, request)
-            if opts and opts[0].score >= .32:
-                i = next(i for i, (s, _, _) in enumerate(self.triples) if s == v)
-                replacements[v] = new_var()
-                bind(i, v, opts[0], replacements[v])
-
         if fragments:
             return [self._render_atoms([i], by_triple, filters) for i in range(len(self.matches))]
         result = []

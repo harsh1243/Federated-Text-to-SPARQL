@@ -1,4 +1,5 @@
 from collections import Counter
+import os
 import hashlib,json,re,zlib,multiprocessing as mp
 from pyoxigraph import NamedNode,Store
 from s4_answer_metrics import row_key,term
@@ -8,7 +9,8 @@ from s4_final_rank import repair_projection,rerank
 import s4_rule_grounder as D
 
 def query_worker(pipe, path, bag):
-    lower_cpu_priority()
+    if os.environ.get('STUDY_QUERY_PRIORITY') != 'normal':
+        lower_cpu_priority()
     store = Store.read_only(str(path))
     with pipe:
         pipe.send(True)

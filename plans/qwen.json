@@ -1,0 +1,53 @@
+{
+ "adapter": {
+  "config": {
+   "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+   "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+   "dataset_sha256": "415ae7fe2dfb6147fa1d4df3fac0dd488a2df62958c9f02c2942090c5e3e16cf",
+   "epochs": 3,
+   "train_rows": 21594,
+   "validation_rows": 500,
+   "micro_batch": 8,
+   "accumulation": 4,
+   "lr": 0.0001,
+   "rank": 32,
+   "alpha": 64,
+   "dropout": 0.05,
+   "seed": 42,
+   "max_new_tokens": 610,
+   "quantization": "NF4 double quant BF16 compute",
+   "optimizer": "paged_adamw_8bit",
+   "warmup_ratio": 0.05,
+   "scheduler": "cosine",
+   "loss": "assistant only",
+   "initialization": "fresh adapter"
+  },
+  "steps": 2025,
+  "epoch": 3.0,
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "adapter_sha256": "ce38362d7c37f334e9aeeb670999abdbd6811f9126af2da8d10aab6810ccab94",
+  "versions": {
+   "torch": "2.6.0",
+   "transformers": "4.55.4",
+   "peft": "0.17.1",
+   "accelerate": "1.10.1",
+   "bitsandbytes": "0.46.1",
+   "rdflib": "7.5.0"
+  }
+ },
+ "counts": {
+  "fkgqa": {
+   "n": 800,
+   "empty": 0
+  },
+  "spider": {
+   "n": 1420,
+   "empty": 0
+  }
+ },
+ "question_zip_sha256": "1d36f40ecb4c872311ba01d7fabd7bd89ad20a9fa6b0488d306d8933d7cb39be",
+ "max_new_tokens": 610,
+ "do_sample": false,
+ "batch_size_at_finish": 32,
+ "system_prompt": "Generate a schema-independent SELECT SPARQL skeleton and JSON slot descriptions. Return only two fenced blocks: sparql and json. Use descriptive variables instead of KG-specific identifiers. Use properties for predicate meanings (subject, object and value type), classes for class meanings, and entities for exact named mentions from the question."
+}
