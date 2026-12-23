@@ -2,20 +2,11 @@
 
 [Overview](README.md) · [Results](reports/README.md) · [Run the code](START_HERE.md)
 
-```mermaid
-flowchart TD
-  Q[Question] --> P[Qwen 4B or LLM-A]
-  P --> S[Saved abstract plan]
-  S --> R[Retrieve endpoints and schema terms]
-  I[Neutral RDF index and MiniLM] --> R
-  R --> G[Assign roles and find join paths]
-  G --> C[Compile SERVICE queries]
-  C --> E[Execute on local named graphs]
-  E --> B{Retry warranted and budget available?}
-  B -->|Once| R
-  B -->|Finish| A[Rank surviving answers]
-  A --> O[Ordered SPARQL candidates]
-```
+![The six stages of federated query generation, illustrated with two graph sources joined by car identifier](reports/figures/pipeline.svg)
+
+[Worked example](README.md#worked-example) · [Vector PDF](reports/figures/pipeline.pdf) · [Editable figure](reports/figures/pipeline-source.svg)
+
+The example follows the LLM-A plan for FKGQA question `car_1_q75_v1`. The colored paths show the two bindings in the top-ranked query. The solver also tests other assignments. The dashed path returns to retrieval only if the initial pass warrants another search and time remains.
 
 ## T1 · Planning
 

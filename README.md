@@ -6,7 +6,11 @@ Given a question, **Joint** generates ranked SPARQL queries that join data acros
 
 ## How the pipeline works
 
-![Six stages from a question about cars produced in 1980 to a query joining two sources. Execution can trigger one retry before ranking. The top query returns 29 cars.](reports/figures/pipeline.svg)
+![The planner leaves the class and production year unresolved. Joint maps them to shards 3 and 6, joins on the car identifier, and ranks seven candidate queries with five distinct answers. The first returns 29 cars.](reports/figures/pipeline.svg)
+
+[Vector PDF](reports/figures/pipeline.pdf) · [Editable SVG](reports/figures/pipeline-source.svg) · [Worked query](#worked-example)
+
+Blue follows the car class to shard 3. Green follows the year property to shard 6. The dashed arrow shows the optional retry, which this example did not need.
 
 **T1 · Plan the query.** [LLM-A Prompt V2 or Qwen 4B](plans/README.md) receives only the question. It produces a SPARQL skeleton and descriptions of unresolved classes, properties and entities. The same solver handles both planners. The released experiments start from saved plans, so replay requires no model API calls.
 
