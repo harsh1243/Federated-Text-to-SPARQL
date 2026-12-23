@@ -47,3 +47,24 @@ python reports/tables.py
 ```
 
 The scripts use the published CSV files. See the [report](reports/README.md) and [ablation protocol](reports/ABLATIONS.md) for definitions. Different numerical libraries, execution timeouts and thread schedules can shift measurements. Record runtime versions and worker count with any new results.
+
+## 5. Review the additional studies
+
+Run these commands from the repository root using Python 3.11 or newer. No network requests or model inference are involved.
+
+```sh
+python reports/audit.py
+```
+
+The [audit](reports/audit.py) verifies the additional file checksums, matches each recovery signature to the same reference used by the control, checks Holm-adjusted statistics, replays biomedical selection from the saved candidate pool and scores the RDF bindings. It also recalculates cost and timing summaries. Expect 396, 359, 584 and 524 exact recovery answers in dataset order (LLM-A then Qwen), followed by 24 strict hits in the QALD-4 repeat and three for each external system.
+
+To rebuild the four derived biomedical CSV tables and both additional figures, use a working copy. Matplotlib is needed only for figures.
+
+```sh
+python reports/audit.py --write
+python reports/study_figures.py
+```
+
+The [transfer study](reports/transfer/README.md) provides compact records and the [biomedical study](reports/qald4/README.md) provides queries, answers, selection inputs and a de-identified usage ledger. These support offline verification. Full regeneration of the exploratory runs requires additional graph indexes, candidate generators and agent environments. The earlier prediction commands target the default Joint pipeline only.
+
+The root SHA256SUMS covers the original evaluation assets. The separate [study manifest](reports/STUDY_SHA256SUMS) covers the new audit inputs and tables. Check regenerated outputs against a clean checkout before replacing published records.

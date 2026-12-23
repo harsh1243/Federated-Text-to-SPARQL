@@ -2,6 +2,10 @@
 
 [Repository](../README.md) · [All removals](ABLATIONS.md) · [Metrics CSV](metrics.csv) · [Timings CSV](timing_ms.csv) · [Paired tests](paired.csv)
 
+[Recovery under a fixed query budget](transfer/README.md) · [QALD-4 Biomedical comparison](qald4/README.md)
+
+This report covers the default Joint solver. The two linked experiments evaluate recovery under different candidate budgets. Their observations are separate from the ablation totals below.
+
 ## Answer quality
 
 Scores are percentages. Exact@k counts a hit through rank k. Macro F1 uses the first retained answer only. The pool column gives the fraction with an exact match anywhere in the executed, retained pool. It is an oracle bound for reordering those candidates alone. Endpoint EM compares the first candidate's endpoint set with the annotated set.

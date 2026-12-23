@@ -49,10 +49,27 @@ The [executor](study/engine/s4_final_eval.py) evaluates the federated query loca
 | Templates | 128 | 128 |
 | Execution budget | 8 | 6 |
 
-Retry is conditional. Weak anchors, weak grounding, conflicting answers and absent candidates can trigger a second pass. Conflicting answers retain the initial source cap. The total cap is 14 calls including probes, with 15 seconds per query and a 55-second question budget. See [configuration](study/engine/improvement_config.py) and [instrumentation](joint/worker.py).
+Retry is conditional. Weak anchors, weak grounding, conflicting answers and absent candidates can trigger a second pass. Conflicting answers retain the initial source cap. The nominal cap is 14 calls. The historical worker recorded probes separately. The policy uses 15 seconds per query and a 55-second question budget. See [configuration](study/engine/improvement_config.py) and [instrumentation](joint/worker.py).
 
 ## Scoring boundary
 
 The [normalizer](study/engine/s4_answer_metrics.py) canonicalizes RDF terms and sorts values within a row before hashing. Output variable names and column order therefore do not affect the score. Row order is ignored. FKGQA counts duplicate rows, while Spider4FedSPARQL uses sets. For a predicted answer P and reference G, F1 is twice the overlap divided by the sum of their sizes, averaged over questions. References are nonempty. A question with no retained candidate contributes zero. Answer equality is not proof of query equivalence, especially for aggregates and coincidentally equal values.
 
 The [ablation report](reports/ABLATIONS.md) distinguishes lost graph connectivity from ranking effects. No answer adjudicator, post-hoc plan repair or generative reranker participates in this release.
+
+## Experimental recovery
+
+The prediction entry point above remains unchanged. Two studies test what happens when a plan systematically excludes an interpretation that the graph supports.
+
+### Biomedical search and selection
+
+1. Construct alternatives from graph evidence. Check property compatibility, categories represented by values, literal anchors including observed units, explicit identity links and projection repairs. A general class can leave a modifier unexplained. A compatible property and value provide another interpretation for the solver to test.
+2. Execute up to 14 additional alternatives. Keep the probe order, method and nonempty flag. These probes are outside the native search budget.
+3. Score each retained native query by adding mean lexical coverage to its base score. For each non-type predicate slot, the selector compares its tokens with the best matching predicate local name on a triple touching the corresponding subject or object. Unmatched slots contribute zero. The parser recognizes the compiler's flat SERVICE fragment.
+4. Put supported alternatives in generation order before the sorted native pool. Deduplicate by query text, take the first 14 entries and select the first nonempty one. Re-execute that query separately for final scoring.
+
+The [selector](reports/qald4/selector.py) consumes frozen candidates without access to gold answers. It reproduces the timed repeat's selection. The [biomedical report](reports/qald4/README.md) describes the execution environment, including timeout sensitivity.
+
+### Transfer to FKGQA and Spider4FedSPARQL
+
+The [transfer experiment](reports/transfer/README.md) admits alternatives inside the existing endpoint shortlist and shares the native 8 + 6 budget. An alternative can therefore displace a native candidate. It counts probes and cached executions against the cap. This differs from the extra probe phase above and leaves the main pipeline unchanged.

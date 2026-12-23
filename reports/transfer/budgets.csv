@@ -1,0 +1,5 @@
+dataset,planner,total_allowed,max_observed,mean,retry_rate,count_violations,question_admission_seconds,elapsed_over_55,max_elapsed
+fkgqa,LLMA,14,14,9.0975,0.25,0,55,1,55.02360369998496
+fkgqa,Qwen,14,14,9.10375,0.26375,0,55,1,55.68695890007075
+spider,LLMA,14,14,9.75492957746479,0.3936619718309859,0,55,27,55.09513190004509
+spider,Qwen,14,14,9.652816901408451,0.3619718309859155,0,55,17,56.17511279997416

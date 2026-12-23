@@ -1,0 +1,13 @@
+metric,system,opponent,wins,losses,ties,p
+strict,Repeat,MCP,21,0,29,9.5367431640625e-07
+strict,Repeat,Agentic,22,1,27,5.7220458984375e-06
+strict,E13,MCP,19,0,31,3.814697265625e-06
+strict,E13,Agentic,20,1,29,2.09808349609375e-05
+strict,Joint,MCP,9,1,40,0.021484375
+strict,Joint,Agentic,10,2,38,0.03857421875
+first,Repeat,MCP,8,6,36,0.79052734375
+first,Repeat,Agentic,10,4,36,0.1795654296875
+first,E13,MCP,7,7,36,1.0
+first,E13,Agentic,9,5,36,0.4239501953125
+first,Joint,MCP,5,14,31,0.063568115234375
+first,Joint,Agentic,4,9,37,0.266845703125
