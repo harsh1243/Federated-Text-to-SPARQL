@@ -6,11 +6,32 @@ Given a question, **Joint** generates ranked SPARQL queries that join data acros
 
 ## How the pipeline works
 
-![The planner leaves the class and production year unresolved. Joint maps them to shards 3 and 6, joins on the car identifier, and ranks seven candidate queries with five distinct answers. The first returns 29 cars.](reports/figures/pipeline.svg)
+```mermaid
+flowchart TB
+    Q(["Natural language question"]) --> P["T1 · LLM-A or Qwen<br/>Query skeleton and slots"]
+    S(["RDF snapshots"]) --> I[(Endpoint index)]
+    S --> D[(Local named graphs)]
+    P --> R["T2 · Retrieve sources and terms<br/>Lexical search + MiniLM"]
+    I --> R
+    R --> G["T3 · Solve constraints<br/>Types, directions and join paths"]
+    G --> C["T4 · Compile SPARQL<br/>SERVICE blocks and joins"]
+    C --> E["T5 · Execute candidate queries<br/>Keep nonempty results"]
+    D --> E
+    E -.->|Optional retry| R
+    E --> A["T6 · Rank candidate queries<br/>Prefer distinct answers"]
+    A --> O(["Up to three ranked queries"])
 
-[Vector PDF](reports/figures/pipeline.pdf) · [Editable SVG](reports/figures/pipeline-source.svg) · [Worked query](#worked-example)
+    classDef io fill:#173653,stroke:#173653,color:#ffffff
+    classDef plan fill:#f0edff,stroke:#7460ae,color:#382969
+    classDef solver fill:#edf5fc,stroke:#42759e,color:#173852
+    classDef data fill:#e8f7f3,stroke:#318479,color:#095349
+    class Q,O,S io
+    class P plan
+    class R,G,C,E,A solver
+    class I,D data
+```
 
-Blue follows the car class to shard 3. Green follows the year property to shard 6. The dashed arrow shows the optional retry, which this example did not need.
+The dashed arrow returns to retrieval at most once. The planner runs only at T1, so a retry reuses the same plan.
 
 **T1 · Plan the query.** [LLM-A Prompt V2 or Qwen 4B](plans/README.md) receives only the question. It produces a SPARQL skeleton and descriptions of unresolved classes, properties and entities. The same solver handles both planners. The released experiments start from saved plans, so replay requires no model API calls.
 
@@ -18,7 +39,7 @@ Blue follows the car class to shard 3. Green follows the year property to shard 
 
 **T4–T6 · Compile, execute and rank.** The [compiler](study/engine/compiler.py) writes explicit `SERVICE` clauses. The [executor](study/engine/s4_final_eval.py) maps each registered service to a local named graph for evaluation. The first pass allows eight query calls. Weak evidence, conflicting answers or an empty pool can trigger one wider search with up to six more calls. The [ranker](study/engine/improved_pipeline.py) scores nonempty candidates and prioritizes distinct answers before repeats.
 
-[Architecture, scoring rules and search budgets](GROUNDING_AND_EVALUATION.md)
+[Two-source join diagram](GROUNDING_AND_EVALUATION.md#how-two-sources-answer-one-question) · [Architecture, scoring rules and search budgets](GROUNDING_AND_EVALUATION.md)
 
 ## Worked example
 

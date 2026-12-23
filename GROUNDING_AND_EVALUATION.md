@@ -2,11 +2,36 @@
 
 [Overview](README.md) · [Results](reports/README.md) · [Run the code](START_HERE.md)
 
-![The six stages of federated query generation, illustrated with two graph sources joined by car identifier](reports/figures/pipeline.svg)
+## How two sources answer one question
 
-[Worked example](README.md#worked-example) · [Vector PDF](reports/figures/pipeline.pdf) · [Editable figure](reports/figures/pipeline-source.svg)
+In FKGQA question `car_1_q75_v1`, the planner leaves two slots open. The solver finds the class on shard 3 and the production year on shard 6. Both patterns bind the same car identifier.
 
-The example follows the LLM-A plan for FKGQA question `car_1_q75_v1`. The colored paths show the two bindings in the top-ranked query. The solver also tests other assignments. The dashed path returns to retrieval only if the initial pass warrants another search and time remains.
+```mermaid
+flowchart TB
+    Q(["How many cars were produced in 1980?"])
+    Q --> P["Count distinct cars"]
+    P --> C["Class slot<br/>?car_class"]
+    P --> Y["Property slot<br/>?has_production_year"]
+    C --> A[("Shard 3<br/>Car types")]
+    Y --> B[("Shard 6<br/>Production years")]
+    A --> L["?car a data:cars_data"]
+    B --> R["?car car:year ?year"]
+    L --> J("Join on ?car")
+    R --> J
+    J --> F["Filter by year = 1980<br/>COUNT(DISTINCT ?car)"]
+    F --> O([29 cars])
+
+    classDef io fill:#173653,stroke:#173653,color:#ffffff
+    classDef type fill:#edf5ff,stroke:#3569af,color:#193e77
+    classDef year fill:#e7f6f3,stroke:#318479,color:#095349
+    classDef op fill:#f3effe,stroke:#7654b6,color:#422479
+    class Q,O io
+    class A,C,L type
+    class B,Y,R year
+    class P,J,F op
+```
+
+The diagram follows the top-ranked query. Seven candidates produced five distinct answers. This question needed no retry. See the [query skeleton and compiled SPARQL](README.md#worked-example) or the [six-stage pipeline](README.md#how-the-pipeline-works).
 
 ## T1 · Planning
 
