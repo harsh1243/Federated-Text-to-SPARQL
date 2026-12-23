@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="624" viewBox="0 0 1200 624" role="img" aria-labelledby="title desc">
+<title id="title">From a question to a federated SPARQL query</title>
+<desc id="desc">The planner supplies a skeleton. Retrieval and grounding find matching sources and joins. The compiler emits SERVICE clauses. The executor can trigger one wider search. Ranking selects a query whose answer is 29 cars.</desc>
+<rect width="1200" height="624" fill="#f8fafc"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path fill="#334f68" d="M0 0L10 5 0 10Z"/></marker>
+<marker id="back" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path fill="#ad5219" d="M0 0L10 5 0 10Z"/></marker>
+</defs>
+<rect x="0" width="1200" height="84" fill="#132f46"/>
+<text x="32" y="51" font-size="19" font-weight="bold" letter-spacing="2" fill="#9fded7">QUESTION</text>
+<text x="206" y="52" font-size="28" fill="white">How many cars were produced in 1980?</text>
+<text x="1166" y="50" font-size="18" fill="#c8d7e2" text-anchor="end">FKGQA  /  LLM-A</text>
+<g stroke="#334f68" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+<path d="M205 84V111"/><path d="M378 200H421"/><path d="M773 200H816"/>
+<path d="M995 285V360"/>
+<path d="M822 448H779"/><path d="M427 448H384"/><path d="M205 532V563"/>
+</g>
+<path d="M600 365V291" fill="none" stroke="#ad5219" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#back)"/>
+<text x="580" y="330" font-size="19" fill="#924413" font-weight="bold" text-anchor="end">Optional retry</text>
+<text x="620" y="330" font-size="19" fill="#924413">Expand search once</text>
+<g transform="translate(32 115)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#315c9c"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T1</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Plan</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Describe the query with<tspan x="20" dy="26">unresolved schema slots.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#315c9c">COUNT distinct cars</text>
+</g>
+<g transform="translate(427 115)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#086a64"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T2</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Retrieve</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Search the RDF index for<tspan x="20" dy="26">sources and schema terms.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#086a64">Car types and years</text>
+</g>
+<g transform="translate(822 115)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#086a64"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T3</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Ground</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Choose compatible terms<tspan x="20" dy="26">and a shared join variable.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#086a64">Join on ?car</text>
+</g>
+<g transform="translate(822 365)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#086a64"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T4</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Compile</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Emit one SERVICE block<tspan x="20" dy="26">per source in this query.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#086a64">Shard 3  +  shard 6</text>
+</g>
+<g transform="translate(427 365)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#086a64"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T5</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Execute</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Run candidate queries on<tspan x="20" dy="26">the local named graphs.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#086a64">7 queries, 5 answer sets</text>
+</g>
+<g transform="translate(32 365)">
+<rect width="346" height="167" rx="7" fill="white" stroke="#b8cad7" stroke-width="1.5"/>
+<rect width="50" height="32" x="19" y="17" rx="4" fill="#086a64"/>
+<text x="44" y="40" text-anchor="middle" font-size="19" font-weight="bold" fill="white">T6</text>
+<text x="83" y="41" font-size="25" fill="#132f46" font-weight="bold">Rank</text>
+<text x="20" y="79" fill="#304a5d" font-size="21">Score candidates and favor<tspan x="20" dy="26">distinct answers at the top.</tspan></text>
+<path d="M20 121H326" stroke="#deE6ed"/>
+<text x="20" y="150" font-size="19" font-weight="bold" fill="#086a64">Return ranked SPARQL</text>
+</g>
+<rect x="0" y="567" width="1200" height="57" fill="#dcefeb"/>
+<text x="32" y="604" font-size="18" font-weight="bold" letter-spacing="1.8" fill="#085951">TOP ANSWER</text>
+<text x="206" y="605" font-size="24" font-weight="bold" fill="#132f46">29 cars</text>
+<text x="1166" y="603" text-anchor="end" font-size="18" fill="#194c4b">T1  Planner output     /     T2–T6  Deterministic solver</text>
+</g></svg>

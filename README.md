@@ -1,8 +1,66 @@
 # Federated Text-to-SPARQL
 
-**Joint** translates a natural-language question into a SPARQL query with explicit `SERVICE` clauses. A planner proposes an abstract query. The solver retrieves schema terms, assigns sources and joins, executes candidate queries and ranks distinct answers. The same downstream implementation accepts either planner.
+Given a question, **Joint** generates ranked SPARQL queries that join data across RDF sources. A language model describes what the question asks. A deterministic solver finds where the data lives, chooses how to join it and tests the resulting queries.
 
-[Architecture](GROUNDING_AND_EVALUATION.md) · [Reproduction](START_HERE.md) · [Results and timing](reports/README.md) · [Ablations](reports/ABLATIONS.md) · [Recovery transfer](reports/transfer/README.md) · [QALD-4](reports/qald4/README.md)
+[Pipeline](#how-the-pipeline-works) · [Worked example](#worked-example) · [Results](#main-results) · [Ablations](reports/ABLATIONS.md) · [QALD-4](reports/qald4/README.md) · [Reproduction](START_HERE.md)
+
+## How the pipeline works
+
+![Six stages from a question about cars produced in 1980 to a query joining two sources. Execution can trigger one retry before ranking. The top query returns 29 cars.](reports/figures/pipeline.svg)
+
+**T1 · Plan the query.** [LLM-A Prompt V2 or Qwen 4B](plans/README.md) receives only the question. It produces a SPARQL skeleton and descriptions of unresolved classes, properties and entities. The same solver handles both planners. The released experiments start from saved plans, so replay requires no model API calls.
+
+**T2–T3 · Find sources and resolve the plan.** The [retriever](joint/policy.py) combines lexical matches, MiniLM embeddings and graph connectivity to shortlist endpoints. The [grounding solver](study/engine/improved_grounding.py) checks which assignments satisfy type, direction and join constraints. It keeps several compatible assignments so an ambiguous phrase can lead to more than one query.
+
+**T4–T6 · Compile, execute and rank.** The [compiler](study/engine/compiler.py) writes explicit `SERVICE` clauses. The [executor](study/engine/s4_final_eval.py) maps each registered service to a local named graph for evaluation. The first pass allows eight query calls. Weak evidence, conflicting answers or an empty pool can trigger one wider search with up to six more calls. The [ranker](study/engine/improved_pipeline.py) scores nonempty candidates and prioritizes distinct answers before repeats.
+
+[Architecture, scoring rules and search budgets](GROUNDING_AND_EVALUATION.md)
+
+## Worked example
+
+> How many cars were produced in 1980?
+
+In FKGQA question `car_1_q75_v1`, one source identifies cars and another holds their production years. The planner can express the count before it knows either endpoint.
+
+**Saved LLM-A skeleton**
+
+```sparql
+SELECT (COUNT(DISTINCT ?car) AS ?car_count) WHERE {
+  ?car a ?car_class .
+  ?car ?has_production_year 1980 .
+}
+```
+
+**Top-ranked query** after grounding, with prefixes for readability
+
+```sparql
+PREFIX data: <http://valuenet/ontop/>
+PREFIX car:  <http://valuenet/ontop/cars_data#>
+
+SELECT (COUNT(DISTINCT ?car) AS ?car_count) WHERE {
+  SERVICE <http://fkg.local/car_1/shard3/sparql> {
+    ?car a data:cars_data .
+  }
+  SERVICE <http://fkg.local/car_1/shard6/sparql> {
+    ?car car:year ?year .
+  }
+  FILTER(STR(?year) = "1980")
+}
+```
+
+The shared variable `?car` joins the two sources. Seven candidates produced five distinct answers. The top query returned **29 cars**, matching the reference. The service URLs identify local snapshots. The query above abbreviates the RDF type predicate as `a` and renames the generated year variable.
+
+### Replay this example
+
+Use Python 3.12 on Linux in a fresh virtual environment. The first run prepares the graph store and search index. Allow several GB of free disk space.
+
+```sh
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+python -m pip install -r requirements.txt
+python predict.py fkgqa --planner LLMA --id car_1_q75_v1
+```
+
+The command prints up to three ranked queries, answer signatures and timing data. Switch to `--planner Qwen` to compare plans on the same question. For a new question, [supply a plan file](START_HERE.md#2-rebuild-a-prediction).
 
 ## Main results
 
@@ -38,14 +96,4 @@ python reports/audit.py
 
 The first command checks the Joint release and its 84 paired ablations. The second checks 4,440 recovery predictions against existing references and reproduces the biomedical selection, accuracy, paired tests and token costs. See [what can be reproduced](START_HERE.md#5-review-the-additional-studies) for scope and limitations.
 
-## Run a prediction
-
-The repository includes both sets of planner outputs, local graph snapshots and the MiniLM encoder. The first prediction prepares a local graph store and a neutral search index. Start with the smaller FKGQA collection.
-
-```sh
-python -m pip install -r requirements.txt
-python predict.py fkgqa --planner Qwen --id battle_death_q254_v1
-python predict.py fkgqa --planner LLMA --id battle_death_q254_v1
-```
-
-[Run both planners and all removals](START_HERE.md) or [read the planner specifications](plans/README.md). The downstream pipeline needs no generative model calls. For these two benchmarks, runtime measurements cover **T2–T6**, starting from saved plans and executing over local named graphs. Planner generation and live network latency are outside the timing boundary.
+[Full evaluation and timing report](reports/README.md) · [Run all experiments on the two main benchmarks](START_HERE.md#3-re-execute-the-study)
