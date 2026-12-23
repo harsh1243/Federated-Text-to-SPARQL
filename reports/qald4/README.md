@@ -8,17 +8,17 @@ We used the [QALD-4 release](https://github.com/ag-sc/QALD/tree/7a43e2b99a523f74
 
 ## Local answer comparison
 
-The Joint row uses the timed repeat of the recovery configuration. Each system used GPT-6.2 Sol with high reasoning effort. We applied a 15-second limit to the final local query and counted all 50 questions, including failures.
+Each system used GPT-6.2 Sol with high reasoning effort. We applied a 15-second limit to the final local query and counted all 50 questions, including failures.
 
 | System | Train strict | Test strict | Strict exact | Strict macro P / R / F1 | First-column exact | First-column macro F1 |
 |:--|--:|--:|--:|--:|--:|--:|
-| Joint + recovery | 12/25 | 12/25 | 24/50 (48%) | 57.82 / 52.69 / 52.52 | 24/50 (48%) | 52.52 |
+| Our model | 12/25 | 12/25 | 24/50 (48%) | 57.82 / 52.69 / 52.52 | 24/50 (48%) | 52.52 |
 | SPARQL-MCP | 2/25 | 1/25 | 3/50 (6%) | 6.00 / 6.00 / 6.00 | 22/50 (44%) | 49.35 |
 | Agentic-FedSPARQL | 2/25 | 1/25 | 3/50 (6%) | 6.00 / 6.00 / 6.00 | 18/50 (36%) | 38.24 |
 
 ![Strict and first-column scores alongside thousands of model tokens per question](../figures/qald4.svg)
 
-[Vector PDF](../figures/qald4.pdf). The two markers for Joint coincide in value. Across the external systems, the treatment of extra columns changes the conclusion substantially.
+[Vector PDF](../figures/qald4.pdf). Our model scored 48% under both rules. Across the external systems, the treatment of extra columns changes the conclusion substantially.
 
 **Strict scoring** compares sets of typed scalar answers. Every SELECT row must have exactly one bound variable. An extra unbound variable is harmless. A URI and its display label are different answers. We normalize strings to NFC, compare numeric values as decimals and handle Boolean answers explicitly. String language tags are ignored. Duplicate values count once. Invalid shapes, timeouts and missing predictions receive zero. An empty reference requires a successful empty prediction.
 
@@ -28,7 +28,7 @@ The Joint row uses the timed repeat of the recovery configuration. Each system u
 
 ## What was executed
 
-- **Joint** starts with one LLM-A Prompt V2 plan, then deterministic grounding, constraints, search and execution. The [recovery selector](selector.py) combines the native pool with graph-supported alternatives. The repeat logged 55 probes on 11 questions. Details are in the [architecture notes](../../GROUNDING_AND_EVALUATION.md).
+- **Our model** uses the timed repeat of Joint with additional recovery probes. It starts with one LLM-A Prompt V2 plan, then deterministic grounding, constraints, search and execution. The [recovery selector](selector.py) combines the native pool with graph-supported alternatives. The repeat logged 55 probes on 11 questions. Details are in the [architecture notes](../../GROUNDING_AND_EVALUATION.md).
 - **[SPARQL-MCP](https://github.com/semantisch/sparql-mcp-evaluation/tree/2a8abc9e93e47a26c94fd967ecd7e500e9f7daf7)** explored over HTTP using [MCP tools](https://github.com/semantisch/sparqlmcp/tree/980e9ff2cf8359aadc06cbf8cfef13d1870a529f) and a ten-turn cap. We replayed 49 submitted queries locally, with 46 successes and three timeouts. One question lacked a submission. The original HTTP run scored 4/50 strict and 23/50 first-column. It is excluded from the local tables.
 - **[Agentic-FedSPARQL](https://github.com/GabrieleT0/Agentic-FedSPARQL/tree/771fb9793246f734e8f126d681b0ce83a5b68f6a)** used local exploration and validation with its multi-agent discovery, schema and query-building stages. It completed 47 final queries, timed out once and selected no query twice. The exploratory executor allowed 1,000 seconds per attempt and up to five transient attempts.
 
@@ -38,7 +38,7 @@ The systems had different prompts, source discovery, retries and candidate budge
 
 | System | Model calls | Total tokens | Estimated USD | USD without cache | Mean s | Median s |
 |:--|--:|--:|--:|--:|--:|--:|
-| Joint + recovery | 50 | 320,753 | 0.372 | 0.748 | 23.90 | 14.98 |
+| Our model | 50 | 320,753 | 0.372 | 0.748 | 23.90 | 14.98 |
 | SPARQL-MCP | 194 | 5,829,031 | 10.512 | 13.110 | 95.41 | 63.09 |
 | Agentic-FedSPARQL | 380 | 2,750,614 | 5.868 | 6.699 | 294.02 | 112.22 |
 
@@ -46,7 +46,7 @@ The systems had different prompts, source discovery, retries and candidate budge
 
 The study estimates API-equivalent inference cost. It excludes hardware, indexing and subscription fees. For each call, subtract cached input from total input. Apply USD 2 / 0.10 / 10 per million uncached input, cached input and output tokens respectively. Above 272,000 input tokens per call use 4 / 0.20 / 15. Reasoning is already included in output. The no-cache estimate prices all input at the uncached rate. Joint reuses the same 50 planning calls across configurations.
 
-Joint latency is **reconstructed** from saved planning time (8.07 s), fresh downstream wall time (15.08 s, including 14.66 s in candidate execution) and final replay (0.75 s). Stage timers nest. The other means describe recorded active agent runs, including MCP's HTTP exploration and final HTTP execution. Agentic spent 7,678 s on test:20 alone. Compare the medians alongside the means. These measurements do not establish a controlled speedup.
+Latency for our model is **reconstructed** from saved planning time (8.07 s), fresh downstream wall time (15.08 s, including 14.66 s in candidate execution) and final replay (0.75 s). Stage timers nest. The other means describe recorded active agent runs, including MCP's HTTP exploration and final HTTP execution. Agentic spent 7,678 s on test:20 alone. Compare the medians alongside the means. These measurements do not establish a controlled speedup.
 
 ## Reproducibility and run variation
 

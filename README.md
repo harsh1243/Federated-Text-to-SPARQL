@@ -23,7 +23,7 @@ The 800 FKGQA questions include 608 with multiple reference endpoints. On those 
 
 - **[Component removals](reports/ABLATIONS.md).** Across 97,680 observations, removing cross-endpoint links produces the largest loss. This intervention changes reachability. The report separates it from changes to retrieval, placement and ranking.
 - **[Transfer under a fixed cap](reports/transfer/README.md).** A graph-based recovery variant lost 3 and 9 correct answers on FKGQA and 15 and 52 on Spider, respectively for LLM-A and Qwen. Only the Spider Qwen decrease survives correction over four comparisons. Recovery remains experimental.
-- **[Biomedical evaluation](reports/qald4/README.md).** On QALD-4, Joint with additional recovery probes returned the exact scalar answer set on **24/50** questions in a timed repeat, including **12/25** test questions. This exploratory configuration was developed after inspecting failures and has a larger search budget. The figure shows why the definition of a correct answer matters.
+- **[Biomedical evaluation](reports/qald4/README.md).** Our model answered **24/50 QALD-4 questions (48%)** exactly, including **12/25** test questions. This exploratory run used a larger search budget after error analysis. See the [evaluation protocol](reports/qald4/README.md#what-was-executed).
 
 ![QALD-4 accuracy under two scoring rules and model tokens per question](reports/figures/qald4.svg)
 

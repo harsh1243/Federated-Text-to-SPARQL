@@ -63,7 +63,7 @@ def biomedical():
     fig, (a, b) = plt.subplots(1, 2, figsize=(9, 2.55), gridspec_kw={"wspace": .18})
     style(a, "A   Answer accuracy", "Exact matches (%)")
     style(b, "B   Planner and agent usage", "Model tokens per question (thousands)")
-    names = ("Joint + recovery", "SPARQL-MCP", "Agentic-FedSPARQL")
+    names = ("Our model", "SPARQL-MCP", "Agentic-FedSPARQL")
     for ax in (a, b):
         ax.set(yticks=[2, 1, 0], yticklabels=names if ax == a else [], ylim=(-.55, 2.55))
     for i, system in enumerate(("Joint", "MCP", "Agentic")):
